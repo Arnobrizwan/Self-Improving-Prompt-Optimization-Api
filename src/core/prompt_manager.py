@@ -1,7 +1,7 @@
 """Prompt manager - handles prompt versioning and CRUD operations."""
 from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Tuple
 import semantic_version
 import structlog
 from src.models.prompt import Prompt, PromptVersion, PromptLineage, PromptMetadata
@@ -164,6 +164,12 @@ class PromptManager:
         except ValueError:
             raise ValueError(f"Invalid version format: {version}. Use semantic versioning (e.g., 1.0.0)")
         
+        # Validate template against input schema
+        if input_schema:
+            is_valid, error_msg = self.validate_template(template, input_schema)
+            if not is_valid:
+                raise ValueError(f"Template validation failed: {error_msg}")
+        
         # Check if version already exists
         existing = self.db.query(PromptVersion).filter(
             and_(PromptVersion.prompt_id == prompt_id, PromptVersion.version == version)
@@ -324,9 +330,11 @@ class PromptManager:
             prompt_id: Prompt ID
             
         Returns:
-            Dictionary with lineage information
+            Dictionary with lineage information including full version tree
         """
         versions = self.list_versions(prompt_id, limit=1000)
+        version_map = {v.id: v for v in versions}
+        
         lineage_entries = self.db.query(PromptLineage).filter(
             PromptLineage.parent_version_id.in_([v.id for v in versions])
         ).all()
@@ -337,12 +345,111 @@ class PromptManager:
             tree[version.id] = {
                 "version": version.version,
                 "status": version.status,
+                "created_at": version.created_at.isoformat() if version.created_at else None,
+                "parent_version_id": version.parent_version_id,
                 "children": [],
+                "metadata": version.metadata_json if hasattr(version, 'metadata_json') else version.metadata,
             }
         
+        # Add child relationships
         for entry in lineage_entries:
             if entry.parent_version_id in tree and entry.child_version_id in tree:
-                tree[entry.parent_version_id]["children"].append(entry.child_version_id)
+                child_version = version_map[entry.child_version_id].version
+                tree[entry.parent_version_id]["children"].append({
+                    "version_id": entry.child_version_id,
+                    "version": child_version,
+                    "relationship_type": entry.relationship_type,
+                })
         
-        return tree
+        # Find root versions (no parent)
+        root_versions = [
+            v.id for v in versions
+            if v.parent_version_id is None
+        ]
+        
+        return {
+            "prompt_id": prompt_id,
+            "root_versions": root_versions,
+            "version_tree": tree,
+            "lineage_entries": [
+                {
+                    "parent": version_map[e.parent_version_id].version if e.parent_version_id in version_map else None,
+                    "child": version_map[e.child_version_id].version if e.child_version_id in version_map else None,
+                    "relationship": e.relationship_type,
+                }
+                for e in lineage_entries
+            ],
+        }
+    
+    def get_version_metadata(self, prompt_id: int, version: str) -> Optional[Dict[str, Any]]:
+        """
+        Get metadata for a specific version.
+        
+        Args:
+            prompt_id: Prompt ID
+            version: Version string
+            
+        Returns:
+            Dictionary with version metadata
+        """
+        version_obj = self.get_version(prompt_id, version)
+        if not version_obj:
+            return None
+        
+        # Get prompt metadata
+        prompt_metadata = self.db.query(PromptMetadata).filter(
+            PromptMetadata.prompt_id == prompt_id
+        ).all()
+        
+        return {
+            "version": version_obj.version,
+            "status": version_obj.status,
+            "created_at": version_obj.created_at.isoformat() if version_obj.created_at else None,
+            "created_by": version_obj.created_by,
+            "parent_version_id": version_obj.parent_version_id,
+            "promotion_reason": version_obj.promotion_reason,
+            "version_metadata": version_obj.metadata_json if hasattr(version_obj, 'metadata_json') else version_obj.metadata,
+            "prompt_metadata": {m.key: m.value for m in prompt_metadata},
+            "input_schema": version_obj.input_schema,
+            "output_schema": version_obj.output_schema,
+        }
+    
+    def validate_template(self, template: str, input_schema: Optional[Dict[str, Any]] = None) -> Tuple[bool, Optional[str]]:
+        """
+        Validate that template variables match input schema.
+        
+        Args:
+            template: Template string
+            input_schema: Optional input schema
+            
+        Returns:
+            Tuple of (is_valid, error_message)
+        """
+        from src.utils.schema_validator import extract_template_variables
+        
+        template_vars = set(extract_template_variables(template))
+        
+        if not input_schema:
+            return True, None
+        
+        # Extract required and optional properties from schema
+        schema_props = set()
+        required_props = set()
+        
+        if "properties" in input_schema:
+            schema_props = set(input_schema["properties"].keys())
+        if "required" in input_schema:
+            required_props = set(input_schema["required"])
+        
+        # Check if all template variables are in schema
+        missing_in_schema = template_vars - schema_props
+        if missing_in_schema:
+            return False, f"Template variables not in schema: {', '.join(missing_in_schema)}"
+        
+        # Check if required schema properties are in template
+        missing_in_template = required_props - template_vars
+        if missing_in_template:
+            return False, f"Required schema properties missing in template: {', '.join(missing_in_template)}"
+        
+        return True, None
 

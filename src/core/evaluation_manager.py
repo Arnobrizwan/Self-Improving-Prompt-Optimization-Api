@@ -129,6 +129,13 @@ class EvaluationManager:
                 
                 # Generate response using prompt
                 try:
+                    # Validate input against schema if available
+                    if prompt_version.input_schema:
+                        from src.utils.schema_validator import validate_input_schema
+                        is_valid, error_msg = validate_input_schema(input_data, prompt_version.input_schema)
+                        if not is_valid:
+                            raise ValueError(f"Input validation failed: {error_msg}")
+                    
                     # Format prompt template with input data
                     formatted_prompt = prompt_version.template.format(**input_data)
                     

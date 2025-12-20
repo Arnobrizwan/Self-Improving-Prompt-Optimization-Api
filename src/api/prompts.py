@@ -38,7 +38,7 @@ async def create_prompt(
     prompt_data: PromptCreate,
     db: Session = Depends(get_db),
 ):
-    """Create a new prompt."""
+    """Create a new prompt with versioned template."""
     manager = PromptManager(db)
     try:
         prompt = manager.create_prompt(
@@ -86,11 +86,13 @@ async def get_prompt(
     prompt_id: int,
     db: Session = Depends(get_db),
 ):
-    """Get prompt by ID."""
+    """Get prompt by ID with full metadata."""
     manager = PromptManager(db)
     prompt = manager.get_prompt(prompt_id)
     if not prompt:
         raise HTTPException(status_code=404, detail="Prompt not found")
+    
+    current_version = manager.get_current_version(prompt_id)
     
     return {
         "id": prompt.id,
@@ -99,6 +101,12 @@ async def get_prompt(
         "current_version": prompt.current_version,
         "created_at": prompt.created_at.isoformat(),
         "updated_at": prompt.updated_at.isoformat(),
+        "current_version_details": {
+            "version": current_version.version if current_version else None,
+            "status": current_version.status if current_version else None,
+            "has_input_schema": current_version.input_schema is not None if current_version else False,
+            "has_output_schema": current_version.output_schema is not None if current_version else False,
+        } if current_version else None,
     }
 
 
@@ -108,7 +116,7 @@ async def create_version(
     version_data: VersionCreate,
     db: Session = Depends(get_db),
 ):
-    """Create a new prompt version."""
+    """Create a new prompt version with schema validation."""
     manager = PromptManager(db)
     try:
         version = manager.create_version(
@@ -128,6 +136,8 @@ async def create_version(
             "version": version.version,
             "status": version.status,
             "created_at": version.created_at.isoformat(),
+            "has_input_schema": version.input_schema is not None,
+            "has_output_schema": version.output_schema is not None,
         }
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -150,6 +160,9 @@ async def list_versions(
             "status": v.status,
             "created_at": v.created_at.isoformat(),
             "created_by": v.created_by,
+            "parent_version_id": v.parent_version_id,
+            "has_input_schema": v.input_schema is not None,
+            "has_output_schema": v.output_schema is not None,
         }
         for v in versions
     ]
@@ -161,11 +174,14 @@ async def get_version(
     version: str,
     db: Session = Depends(get_db),
 ):
-    """Get specific prompt version."""
+    """Get specific prompt version with full details."""
     manager = PromptManager(db)
     version_obj = manager.get_version(prompt_id, version)
     if not version_obj:
         raise HTTPException(status_code=404, detail="Version not found")
+    
+    # Get metadata
+    metadata = manager.get_version_metadata(prompt_id, version)
     
     return {
         "id": version_obj.id,
@@ -177,24 +193,9 @@ async def get_version(
         "status": version_obj.status,
         "parent_version_id": version_obj.parent_version_id,
         "promotion_reason": version_obj.promotion_reason,
-        "metadata": version_obj.metadata,
+        "metadata": metadata,
         "created_at": version_obj.created_at.isoformat(),
     }
-
-
-@router.post("/{prompt_id}/promote")
-async def promote_version(
-    prompt_id: int,
-    request: PromoteRequest,
-    db: Session = Depends(get_db),
-):
-    """Promote a version to active (requires version parameter in query)."""
-    # Note: In a real implementation, you'd want to specify which version to promote
-    # For now, this is a placeholder - you'd need to add version parameter
-    raise HTTPException(
-        status_code=501,
-        detail="Use POST /prompts/{prompt_id}/versions/{version}/promote instead"
-    )
 
 
 @router.post("/{prompt_id}/versions/{version}/promote")
@@ -237,3 +238,30 @@ async def get_diff(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
+@router.get("/{prompt_id}/lineage")
+async def get_lineage(
+    prompt_id: int,
+    db: Session = Depends(get_db),
+):
+    """Get version lineage tree for a prompt."""
+    manager = PromptManager(db)
+    try:
+        lineage = manager.get_lineage(prompt_id)
+        return lineage
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/{prompt_id}/versions/{version}/metadata")
+async def get_version_metadata(
+    prompt_id: int,
+    version: str,
+    db: Session = Depends(get_db),
+):
+    """Get full metadata for a specific version."""
+    manager = PromptManager(db)
+    metadata = manager.get_version_metadata(prompt_id, version)
+    if not metadata:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return metadata
