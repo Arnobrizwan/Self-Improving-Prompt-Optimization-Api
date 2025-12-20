@@ -76,7 +76,12 @@ async def run_evaluation(
     
     # Convert provider type string to enum
     try:
-        provider_type = ProviderType(request.provider_type.lower())
+        if request.provider_type:
+            provider_type = ProviderType(request.provider_type.lower())
+        else:
+            # Use default provider from settings
+            default_provider = settings.DEFAULT_PROVIDER.lower()
+            provider_type = ProviderType.OPENAI if default_provider == "openai" else ProviderType.ANTHROPIC
     except ValueError:
         raise HTTPException(status_code=400, detail=f"Invalid provider type: {request.provider_type}")
     
