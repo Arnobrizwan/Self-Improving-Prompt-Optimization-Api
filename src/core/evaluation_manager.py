@@ -352,6 +352,9 @@ class EvaluationManager:
             case_comparison = {
                 "test_case_id": case_id,
                 "input_data": baseline_result.input_data,
+                "baseline_score": baseline_score,
+                "candidate_score": candidate_score,
+                "score_delta": delta,
                 "baseline": {
                     "score": baseline_score,
                     "passed": baseline_result.passed,

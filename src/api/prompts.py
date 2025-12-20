@@ -265,3 +265,38 @@ async def get_version_metadata(
     if not metadata:
         raise HTTPException(status_code=404, detail="Version not found")
     return metadata
+
+
+class RollbackRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+@router.post("/{prompt_id}/rollback/{target_version}")
+async def rollback_version(
+    prompt_id: int,
+    target_version: str,
+    request: RollbackRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Rollback to a previous version (quick revert in production).
+    
+    This endpoint allows quick reversion to a previous version when regressions
+    are detected in production. Creates an audit trail of the rollback.
+    """
+    manager = PromptManager(db)
+    try:
+        rolled_back = manager.rollback_version(
+            prompt_id=prompt_id,
+            target_version=target_version,
+            reason=request.reason or "Production rollback - regression detected",
+        )
+        return {
+            "id": rolled_back.id,
+            "version": rolled_back.version,
+            "status": rolled_back.status,
+            "promotion_reason": rolled_back.promotion_reason,
+            "message": f"Successfully rolled back to version {target_version}",
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))

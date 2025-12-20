@@ -292,6 +292,57 @@ class PromptManager:
         logger.info("Promoted version", prompt_id=prompt_id, version=version, reason=reason)
         return version_obj
     
+    def rollback_version(self, prompt_id: int, target_version: str, reason: Optional[str] = None) -> PromptVersion:
+        """
+        Rollback to a previous version (quick revert in production).
+        
+        Args:
+            prompt_id: Prompt ID
+            target_version: Version to rollback to
+            reason: Reason for rollback (e.g., "Regression detected in production")
+            
+        Returns:
+            Rolled back PromptVersion object
+        """
+        target_version_obj = self.get_version(prompt_id, target_version)
+        if not target_version_obj:
+            raise ValueError(f"Target version {target_version} not found for prompt {prompt_id}")
+        
+        current = self.get_current_version(prompt_id)
+        if not current:
+            raise ValueError(f"No active version found for prompt {prompt_id}")
+        
+        # Create rollback lineage entry
+        from src.models.prompt import PromptLineage
+        lineage = PromptLineage(
+            parent_version_id=current.id,
+            child_version_id=target_version_obj.id,
+            relationship_type="rollback"
+        )
+        self.db.add(lineage)
+        
+        # Deprecate current version
+        current.status = "deprecated"
+        current.promotion_reason = f"Rolled back to {target_version}. Reason: {reason or 'Production rollback'}"
+        
+        # Activate target version
+        target_version_obj.status = "active"
+        rollback_reason = reason or f"Rollback from {current.version} due to production issues"
+        target_version_obj.promotion_reason = rollback_reason
+        
+        prompt = self.get_prompt(prompt_id)
+        prompt.current_version = target_version
+        
+        self.db.commit()
+        self.db.refresh(target_version_obj)
+        
+        logger.warning("Rolled back version", 
+                      prompt_id=prompt_id, 
+                      from_version=current.version, 
+                      to_version=target_version, 
+                      reason=reason)
+        return target_version_obj
+    
     def get_diff(self, prompt_id: int, version1: str, version2: str) -> Dict[str, Any]:
         """
         Get diff between two versions.
