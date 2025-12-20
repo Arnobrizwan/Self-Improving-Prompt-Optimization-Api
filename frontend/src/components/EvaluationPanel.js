@@ -6,6 +6,35 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
   const [evaluation, setEvaluation] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [activeVersion, setActiveVersion] = useState(null);
+
+  // Check for active version on mount and when prompt changes
+  React.useEffect(() => {
+    const checkActiveVersion = async () => {
+      // First check if prompt has current_version
+      if (prompt.current_version) {
+        setActiveVersion(prompt.current_version);
+        return;
+      }
+      
+      // If not, check versions list for active version
+      try {
+        const versionsResponse = await promptsAPI.listVersions(prompt.id);
+        const versions = versionsResponse.data;
+        const active = versions.find(v => v.status === 'active');
+        if (active) {
+          setActiveVersion(active.version);
+        } else if (versions.length > 0) {
+          // Use first available version
+          setActiveVersion(versions[0].version);
+        }
+      } catch (err) {
+        console.error('Failed to check versions:', err);
+      }
+    };
+    
+    checkActiveVersion();
+  }, [prompt.id, prompt.current_version]);
 
   const sampleDataset = {
     name: `eval_${prompt.name}_${Date.now()}`,
@@ -38,30 +67,17 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
   };
 
   const handleRunEvaluation = async () => {
-    // Check if prompt has an active version
-    if (!prompt.current_version) {
-      // Try to get any version available
-      try {
-        const versionsResponse = await promptsAPI.listVersions(prompt.id);
-        const versions = versionsResponse.data;
-        
-        if (versions.length === 0) {
-          setError('No versions found. Please create a version first in the Versions tab.');
-          return;
-        }
-        
-        // Use the first available version (or latest)
-        const versionToUse = versions.find(v => v.status === 'active') || versions[0];
-        prompt.current_version = versionToUse.version;
-      } catch (err) {
-        setError('No active version found. Please create a version first in the Versions tab.');
-        return;
-      }
+    // Use activeVersion state or fallback to prompt.current_version
+    const versionToUse = activeVersion || prompt.current_version;
+    
+    if (!versionToUse) {
+      setError('No version found. Please create a version first in the Versions tab.');
+      return;
     }
 
     try {
       setLoading(true);
-      const versionResponse = await promptsAPI.getVersion(prompt.id, prompt.current_version);
+      const versionResponse = await promptsAPI.getVersion(prompt.id, versionToUse);
       const versionId = versionResponse.data.id;
 
       const response = await evaluationsAPI.runEvaluation({
@@ -100,7 +116,7 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
       <h3>Run Evaluation</h3>
       {error && <div className="error">{error}</div>}
 
-      {!prompt.current_version && (
+      {!activeVersion && (
         <div className="evaluation-step" style={{ borderLeftColor: '#ffc107' }}>
           <div className="step-header">
             <span className="step-number" style={{ background: '#ffc107' }}>!</span>
@@ -126,7 +142,7 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
         </div>
       )}
 
-      {prompt.current_version && !dataset.id && (
+      {activeVersion && !dataset.id && (
         <div className="evaluation-step">
           <div className="step-header">
             <span className="step-number">1</span>
@@ -143,7 +159,7 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
         </div>
       )}
 
-      {prompt.current_version && dataset.id && !evaluation && (
+      {activeVersion && dataset.id && !evaluation && (
         <div className="evaluation-step">
           <div className="step-header">
             <span className="step-number step-complete">✓</span>

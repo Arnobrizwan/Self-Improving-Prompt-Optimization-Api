@@ -51,6 +51,11 @@ function PromptDetail({ prompt, onBack, onSelectPrompt }) {
     try {
       await promptsAPI.promoteVersion(prompt.id, version.version, 'Promoted via UI');
       await loadVersions();
+      
+      // Refresh prompt data to get updated current_version
+      const updatedPrompt = await promptsAPI.get(prompt.id);
+      onSelectPrompt(updatedPrompt.data); // Update parent's prompt state
+      
       alert('Version promoted successfully!');
     } catch (err) {
       alert('Error: ' + (err.response?.data?.detail || err.message));
