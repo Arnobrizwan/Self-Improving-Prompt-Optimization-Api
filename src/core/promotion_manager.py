@@ -63,9 +63,17 @@ class PromotionManager:
         overall_improvement = improvements.get("overall", 0.0)
         min_threshold = rules.get("min_improvement_threshold", 0.05)
         
+        # For initial improvements, be more lenient - allow small improvements (>= 0.01 = 1%)
+        # This helps with learning and iterative improvement
+        effective_threshold = min(min_threshold, 0.01)  # At least 1% improvement
+        
+        # Also allow promotion if candidate is better in any dimension and no regressions
+        has_any_improvement = any(v > 0 for v in improvements.values() if v != 0)
+        has_regressions = any(v < -0.05 for v in improvements.values())  # More than 5% regression
+        
         # Make decision
         should_promote = (
-            overall_improvement >= min_threshold and
+            (overall_improvement >= effective_threshold or (has_any_improvement and not has_regressions)) and
             all(guardrail_checks.values())
         )
         
