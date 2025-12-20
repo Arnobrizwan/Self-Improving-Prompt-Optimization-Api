@@ -254,11 +254,11 @@ class EvaluationManager:
                     self.db.add(result)
             
             # Calculate overall metrics
-            overall_score = passed_count / len(dataset.test_cases) if dataset.test_cases else 0.0
-            
-            # Create dimension metrics
+            # Overall score should be the average of all dimension scores, not just pass rate
+            all_scores = []
             for dimension, scores in all_dimension_scores.items():
                 if scores:
+                    all_scores.extend(scores)
                     avg_score = sum(scores) / len(scores)
                     metric = EvaluationMetric(
                         run_id=run.id,
@@ -266,6 +266,13 @@ class EvaluationManager:
                         score=avg_score,
                     )
                     self.db.add(metric)
+            
+            # Calculate overall score as average of all dimension scores across all test cases
+            if all_scores:
+                overall_score = sum(all_scores) / len(all_scores)
+            else:
+                # Fallback to pass rate if no scores available
+                overall_score = passed_count / len(dataset.test_cases) if dataset.test_cases else 0.0
             
             # Update run status
             run.status = "completed"
