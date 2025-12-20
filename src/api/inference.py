@@ -8,6 +8,7 @@ from src.database.connection import get_db
 from src.core.prompt_manager import PromptManager
 from src.providers.factory import create_provider, ProviderType
 from src.utils.schema_validator import validate_input_schema, validate_output_schema
+from config.settings import settings
 
 router = APIRouter(prefix="/inference", tags=["inference"])
 
@@ -18,7 +19,7 @@ class InferenceRequest(BaseModel):
     input_data: Dict[str, Any]
     provider_type: str = "openai"
     model: Optional[str] = None
-    temperature: float = 0.7
+    temperature: Optional[float] = None
     max_tokens: Optional[int] = None
     validate_input: bool = True  # Validate input against schema
     validate_output: bool = True  # Validate output against schema
@@ -84,8 +85,8 @@ async def generate(
     try:
         response = await provider.generate(
             prompt=formatted_prompt,
-            temperature=request.temperature,
-            max_tokens=request.max_tokens,
+            temperature=request.temperature if request.temperature is not None else settings.DEFAULT_TEMPERATURE,
+            max_tokens=request.max_tokens or settings.DEFAULT_MAX_TOKENS,
         )
         
         output_content = response.content

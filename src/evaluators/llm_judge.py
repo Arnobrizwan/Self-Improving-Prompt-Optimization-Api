@@ -100,7 +100,7 @@ class LLMJudge(Evaluator):
                 prompt=user_prompt,
                 system_prompt=self.system_prompt,
                 temperature=settings.JUDGE_TEMPERATURE,
-                max_tokens=500,
+                max_tokens=settings.JUDGE_MAX_TOKENS,
             )
             
             # Parse score from response (look for number between 0.0 and 1.0)
@@ -108,8 +108,8 @@ class LLMJudge(Evaluator):
             
             result = EvaluationResult(
                 score=score,
-                passed=score >= 0.5,  # Threshold for passing
-                reason=response.content[:200],  # First 200 chars as reason
+                passed=score >= settings.EVALUATION_PASS_THRESHOLD,
+                reason=response.content[:settings.JUDGE_RESPONSE_TRUNCATE_LENGTH],
                 metadata={
                     "judge_model": self.provider.get_default_model(),
                     "judge_response": response.content,
@@ -173,9 +173,9 @@ class LLMJudge(Evaluator):
                 except ValueError:
                     continue
         
-        # Default: return 0.5 if no score found
+        # Default: return configured default score if no score found
         logger.warning("Could not extract score from judge response", response=text[:100])
-        return 0.5
+        return settings.JUDGE_DEFAULT_SCORE
 
 
 class BlindedComparisonJudge(Evaluator):
@@ -278,7 +278,7 @@ class BlindedComparisonJudge(Evaluator):
                 prompt=user_prompt,
                 system_prompt=self.system_prompt,
                 temperature=settings.JUDGE_TEMPERATURE,
-                max_tokens=1000,
+                max_tokens=settings.COMPARISON_JUDGE_MAX_TOKENS,
             )
             
             # Extract scores and winner

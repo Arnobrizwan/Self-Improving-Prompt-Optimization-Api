@@ -206,7 +206,8 @@ class EvaluationManager:
                             )
                     
                     # Process results (same for cached and non-cached)
-                    passed = overall_score >= 0.5  # Threshold
+                    from config.settings import settings
+                    passed = overall_score >= settings.EVALUATION_PASS_THRESHOLD
                     if passed:
                         passed_count += 1
                     else:

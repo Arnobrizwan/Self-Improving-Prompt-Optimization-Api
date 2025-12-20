@@ -21,7 +21,7 @@ OPENAI_PRICING = {
 class OpenAIProvider(LLMProvider):
     """OpenAI API provider."""
     
-    def __init__(self, api_key: Optional[str] = None, default_model: str = "gpt-3.5-turbo", **kwargs):
+    def __init__(self, api_key: Optional[str] = None, default_model: Optional[str] = None, **kwargs):
         """
         Initialize OpenAI provider.
         
@@ -31,7 +31,8 @@ class OpenAIProvider(LLMProvider):
             **kwargs: Additional configuration
         """
         super().__init__(api_key, **kwargs)
-        self.default_model = default_model
+        from config.settings import settings
+        self.default_model = default_model or settings.DEFAULT_OPENAI_MODEL
         self.client = AsyncOpenAI(api_key=api_key) if api_key else None
     
     async def generate(

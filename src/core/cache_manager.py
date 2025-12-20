@@ -44,7 +44,8 @@ class CacheManager:
         
         key_string = "|".join(key_parts)
         # Hash if too long
-        if len(key_string) > 200:
+        from config.settings import settings
+        if len(key_string) > settings.CACHE_KEY_MAX_LENGTH:
             key_string = hashlib.sha256(key_string.encode()).hexdigest()
         
         return f"promptopt:{key_string}"

@@ -2,6 +2,7 @@
 from typing import List, Dict, Any, Optional
 from src.models.evaluation import EvaluationResult, EvaluationRun
 from src.providers.factory import create_provider, ProviderType
+from config.settings import settings
 import structlog
 
 logger = structlog.get_logger()
@@ -59,8 +60,8 @@ class FailureAnalyzer:
             response = await self.provider.generate(
                 prompt=analysis_prompt,
                 system_prompt="You are an expert at analyzing LLM prompt failures and identifying improvement opportunities.",
-                temperature=0.7,
-                max_tokens=2000,
+                temperature=settings.FAILURE_ANALYZER_TEMPERATURE,
+                max_tokens=settings.FAILURE_ANALYZER_MAX_TOKENS,
             )
             
             # Parse analysis (structured response expected)
@@ -99,7 +100,8 @@ class FailureAnalyzer:
             summary_parts.append(f"Input: {result.input_data}")
             if result.expected_output:
                 summary_parts.append(f"Expected: {result.expected_output}")
-            summary_parts.append(f"Actual: {result.actual_output[:500]}")  # Truncate long outputs
+            from config.settings import settings
+            summary_parts.append(f"Actual: {result.actual_output[:settings.OUTPUT_TRUNCATE_LENGTH]}")
             if result.error_message:
                 summary_parts.append(f"Error: {result.error_message}")
             if result.scores:
@@ -173,9 +175,9 @@ Provide your analysis in a structured format with:
             recommendations = [r.strip() for r in re.split(r'[•\-\*]', rec_text) if r.strip()]
         
         return {
-            "patterns": patterns[:10],  # Limit to 10
-            "common_errors": common_errors[:10],
-            "recommendations": recommendations[:10],
+            "patterns": patterns[:settings.DEFAULT_TOP_RESULTS],
+            "common_errors": common_errors[:settings.DEFAULT_TOP_RESULTS],
+            "recommendations": recommendations[:settings.DEFAULT_TOP_RESULTS],
             "rationale": rationale,
         }
 

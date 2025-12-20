@@ -20,7 +20,7 @@ ANTHROPIC_PRICING = {
 class AnthropicProvider(LLMProvider):
     """Anthropic API provider."""
     
-    def __init__(self, api_key: Optional[str] = None, default_model: str = "claude-3-haiku-20240307", **kwargs):
+    def __init__(self, api_key: Optional[str] = None, default_model: Optional[str] = None, **kwargs):
         """
         Initialize Anthropic provider.
         
@@ -30,7 +30,8 @@ class AnthropicProvider(LLMProvider):
             **kwargs: Additional configuration
         """
         super().__init__(api_key, **kwargs)
-        self.default_model = default_model
+        from config.settings import settings
+        self.default_model = default_model or settings.DEFAULT_ANTHROPIC_MODEL
         self.client = AsyncAnthropic(api_key=api_key) if api_key else None
     
     async def generate(

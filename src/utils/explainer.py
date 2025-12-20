@@ -82,11 +82,12 @@ Keep the explanation under 200 words and make it accessible to non-technical use
 """
     
     try:
+        from config.settings import settings
         response = await provider.generate(
             prompt=prompt,
             system_prompt="You are an expert at explaining technical changes in simple, clear language.",
-            temperature=0.7,
-            max_tokens=300,
+            temperature=settings.EXPLAINER_TEMPERATURE,
+            max_tokens=settings.EXPLAINER_MAX_TOKENS,
         )
         return response.content
     except Exception:

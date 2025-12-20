@@ -46,11 +46,12 @@ class PromptGenerator:
         )
         
         try:
+            from config.settings import settings
             response = await self.provider.generate(
                 prompt=generation_prompt,
                 system_prompt="You are an expert at improving LLM prompts based on failure analysis. Generate improved prompt versions that address identified issues while maintaining the original intent.",
-                temperature=0.8,  # Higher temperature for creativity
-                max_tokens=2000,
+                temperature=0.8,  # Higher temperature for creativity (can be made configurable if needed)
+                max_tokens=settings.PROMPT_GENERATOR_MAX_TOKENS,
             )
             
             # Parse generated prompt
@@ -144,8 +145,9 @@ CHANGES:
         rationale = rationale_match.group(1).strip() if rationale_match else "Generated based on failure analysis"
         changes = changes_match.group(1).strip() if changes_match else "See rationale"
         
+        from config.settings import settings
         # If template extraction failed, use the whole response as template
-        if not template or len(template) < 10:
+        if not template or len(template) < settings.MIN_TEMPLATE_LENGTH:
             template = response.strip()
         
         return {

@@ -192,7 +192,7 @@ async def get_regressions(
                                 "previous_score": case.get("baseline_score", 0),
                                 "current_score": case.get("candidate_score", 0),
                             }
-                            for case in comparison.get("regressed", [])[:10]  # Top 10 regressions
+                            for case in comparison.get("regressed", [])[:settings.DEFAULT_TOP_RESULTS]
                         ],
                         "failure_reasons": [
                             {
@@ -200,7 +200,7 @@ async def get_regressions(
                                 "error_message": result.error_message,
                                 "dimension_scores": result.dimension_scores if hasattr(result, 'dimension_scores') else {},
                             }
-                            for result in failed_cases[:10]  # Top 10 failures
+                            for result in failed_cases[:settings.DEFAULT_TOP_RESULTS]
                         ],
                     }
                 
@@ -360,8 +360,8 @@ async def get_change_impact(
             "improved": len(comparison.get("improved", [])),
             "regressed": len(comparison.get("regressed", [])),
             "unchanged": len(comparison.get("unchanged", [])),
-            "improved_cases": comparison.get("improved", [])[:20],  # Top 20
-            "regressed_cases": comparison.get("regressed", [])[:20],  # Top 20
+            "improved_cases": comparison.get("improved", [])[:settings.DEFAULT_TOP_COMPARISON_RESULTS],
+            "regressed_cases": comparison.get("regressed", [])[:settings.DEFAULT_TOP_COMPARISON_RESULTS],
         },
         "summary": comparison.get("summary", {}),
     }

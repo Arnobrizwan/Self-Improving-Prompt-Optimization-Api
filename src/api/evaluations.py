@@ -20,7 +20,7 @@ class EvaluationRequest(BaseModel):
     prompt_version_id: int
     dataset_id: int
     dimensions: Optional[List[str]] = None
-    provider_type: str = "openai"
+    provider_type: Optional[str] = None
     model: Optional[str] = None
 
 
