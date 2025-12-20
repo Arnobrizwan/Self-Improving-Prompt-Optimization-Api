@@ -217,6 +217,8 @@ class EvaluationManager:
                     # Store per-dimension scores
                     dimension_scores = {dim: result.score for dim, result in dimension_results.items()}
                     for dim, score in dimension_scores.items():
+                        if dim not in all_dimension_scores:
+                            all_dimension_scores[dim] = []
                         all_dimension_scores[dim].append(score)
                     
                     # Create evaluation result
