@@ -95,7 +95,7 @@ class ImprovementManager:
                 latest_run,
                 failed_results,
             )
-            cycle.analysis_result = analysis_result
+            cycle.analysis_result_json = analysis_result
             cycle.status = "generating"
             self.db.commit()
             
@@ -138,7 +138,7 @@ class ImprovementManager:
                 candidate_version=candidate_version,
             )
             
-            cycle.evaluation_result = promotion_result
+            cycle.evaluation_result_json = promotion_result
             cycle.promotion_decision = "promoted" if promotion_result["should_promote"] else "rejected"
             cycle.promotion_reason = promotion_result["reason"]
             cycle.status = "completed"

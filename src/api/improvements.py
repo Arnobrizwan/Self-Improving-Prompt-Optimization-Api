@@ -54,20 +54,32 @@ async def get_improvement_cycle(
     if not cycle:
         raise HTTPException(status_code=404, detail="Improvement cycle not found")
     
-    # Safely serialize evaluation_result
+    # Safely serialize evaluation_result and analysis_result
+    # The model uses evaluation_result_json and analysis_result_json as column names
     evaluation_result = None
-    if cycle.evaluation_result:
+    analysis_result = None
+    
+    # Get evaluation_result from the JSONB column
+    if hasattr(cycle, 'evaluation_result_json'):
+        evaluation_result = cycle.evaluation_result_json
+    elif hasattr(cycle, 'evaluation_result'):
+        eval_result = cycle.evaluation_result
         try:
-            # If it's already a dict, use it directly
-            if isinstance(cycle.evaluation_result, dict):
-                evaluation_result = cycle.evaluation_result
-            else:
-                # Try to convert to dict if it's a string
+            if isinstance(eval_result, dict):
+                evaluation_result = eval_result
+            elif isinstance(eval_result, str):
                 import json
-                evaluation_result = json.loads(cycle.evaluation_result) if isinstance(cycle.evaluation_result, str) else cycle.evaluation_result
-        except Exception as e:
-            # If serialization fails, return a safe representation
-            evaluation_result = {"error": "Could not serialize evaluation result", "raw": str(cycle.evaluation_result)}
+                evaluation_result = json.loads(eval_result)
+            else:
+                evaluation_result = eval_result
+        except Exception:
+            evaluation_result = None
+    
+    # Get analysis_result from the JSONB column
+    if hasattr(cycle, 'analysis_result_json'):
+        analysis_result = cycle.analysis_result_json
+    elif hasattr(cycle, 'analysis_result'):
+        analysis_result = cycle.analysis_result
     
     return {
         "id": cycle.id,
@@ -75,7 +87,7 @@ async def get_improvement_cycle(
         "status": cycle.status,
         "baseline_version_id": cycle.baseline_version_id,
         "candidate_version_id": cycle.candidate_version_id,
-        "analysis_result": cycle.analysis_result,
+        "analysis_result": analysis_result,
         "generation_rationale": cycle.generation_rationale,
         "evaluation_result": evaluation_result,
         "promotion_decision": cycle.promotion_decision,
