@@ -146,6 +146,34 @@ class BlindedComparisonJudge(Evaluator):
         self.provider = create_judge_provider()
         self._load_comparison_prompts()
     
+    async def evaluate(
+        self,
+        input_data: Dict[str, Any],
+        expected_output: Optional[Dict[str, Any]],
+        actual_output: str,
+        **kwargs
+    ) -> EvaluationResult:
+        """
+        Evaluate output (required by Evaluator interface).
+        For comparison, use the compare() method instead.
+        
+        Args:
+            input_data: Input data
+            expected_output: Expected output
+            actual_output: Actual output to evaluate
+            **kwargs: Additional parameters
+            
+        Returns:
+            EvaluationResult
+        """
+        # This is a comparison judge, so single evaluation is not the primary use case
+        # Return a default result
+        return EvaluationResult(
+            score=0.5,
+            passed=True,
+            reason="BlindedComparisonJudge is designed for comparison, not single evaluation",
+        )
+    
     def _load_comparison_prompts(self):
         """Load comparison judge prompts."""
         config_path = Path("config/judge_prompts.yaml")
