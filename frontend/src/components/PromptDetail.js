@@ -207,7 +207,7 @@ function PromptDetail({ prompt, onBack, onSelectPrompt }) {
           )}
 
           {activeTab === 'evaluate' && (
-            <EvaluationPanel prompt={prompt} />
+            <EvaluationPanel prompt={prompt} onSwitchTab={setActiveTab} />
           )}
 
           {activeTab === 'improve' && (

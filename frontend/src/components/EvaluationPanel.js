@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { promptsAPI, evaluationsAPI } from '../services/api';
 
-function EvaluationPanel({ prompt }) {
+function EvaluationPanel({ prompt, onSwitchTab }) {
   const [dataset, setDataset] = useState({ test_cases: [] });
   const [evaluation, setEvaluation] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -38,9 +38,25 @@ function EvaluationPanel({ prompt }) {
   };
 
   const handleRunEvaluation = async () => {
+    // Check if prompt has an active version
     if (!prompt.current_version) {
-      setError('No active version found. Please create a version first.');
-      return;
+      // Try to get any version available
+      try {
+        const versionsResponse = await promptsAPI.listVersions(prompt.id);
+        const versions = versionsResponse.data;
+        
+        if (versions.length === 0) {
+          setError('No versions found. Please create a version first in the Versions tab.');
+          return;
+        }
+        
+        // Use the first available version (or latest)
+        const versionToUse = versions.find(v => v.status === 'active') || versions[0];
+        prompt.current_version = versionToUse.version;
+      } catch (err) {
+        setError('No active version found. Please create a version first in the Versions tab.');
+        return;
+      }
     }
 
     try {
@@ -84,7 +100,33 @@ function EvaluationPanel({ prompt }) {
       <h3>Run Evaluation</h3>
       {error && <div className="error">{error}</div>}
 
-      {!dataset.id && (
+      {!prompt.current_version && (
+        <div className="evaluation-step" style={{ borderLeftColor: '#ffc107' }}>
+          <div className="step-header">
+            <span className="step-number" style={{ background: '#ffc107' }}>!</span>
+            <h4>No Active Version</h4>
+          </div>
+          <p className="step-description">
+            This prompt doesn't have an active version. You need to create and promote a version first.
+          </p>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <button 
+              className="btn btn-warning" 
+              onClick={() => {
+                if (onSwitchTab) {
+                  onSwitchTab('versions');
+                } else {
+                  alert('Please go to the Versions tab to create or promote a version first.');
+                }
+              }}
+            >
+              Go to Versions Tab
+            </button>
+          </div>
+        </div>
+      )}
+
+      {prompt.current_version && !dataset.id && (
         <div className="evaluation-step">
           <div className="step-header">
             <span className="step-number">1</span>
@@ -101,7 +143,7 @@ function EvaluationPanel({ prompt }) {
         </div>
       )}
 
-      {dataset.id && !evaluation && (
+      {prompt.current_version && dataset.id && !evaluation && (
         <div className="evaluation-step">
           <div className="step-header">
             <span className="step-number step-complete">✓</span>

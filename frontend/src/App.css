@@ -162,6 +162,15 @@
   background: #c82333;
 }
 
+.btn-warning {
+  background: #ffc107;
+  color: #212529;
+}
+
+.btn-warning:hover {
+  background: #e0a800;
+}
+
 .form-group {
   margin-bottom: 1.5rem;
 }
