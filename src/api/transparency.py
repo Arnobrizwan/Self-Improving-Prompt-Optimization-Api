@@ -6,6 +6,7 @@ from src.database.connection import get_db
 from src.core.prompt_manager import PromptManager
 from src.core.evaluation_manager import EvaluationManager
 from src.utils.explainer import generate_explanation
+from config.settings import settings
 
 router = APIRouter(prefix="/transparency", tags=["transparency"])
 

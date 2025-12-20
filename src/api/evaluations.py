@@ -6,6 +6,7 @@ from typing import Optional, List, Dict, Any
 from src.database.connection import get_db
 from src.core.evaluation_manager import EvaluationManager
 from src.providers.factory import ProviderType
+from config.settings import settings
 
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 
