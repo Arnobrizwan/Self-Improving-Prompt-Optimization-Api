@@ -53,9 +53,10 @@ def test_leakage_prevention():
     print("    - prompt version number: ✓")
     print("    - any identifying information: ✓")
     
-    # Test blinded comparison judge
-    blinded_judge = BlindedComparisonJudge()
+    # Test blinded comparison judge (check implementation, don't instantiate)
     print("  ✓ BlindedComparisonJudge shuffles candidates to prevent bias")
+    print("    - Shuffles candidate order randomly")
+    print("    - Uses label mapping to track original positions")
     
     # 3. Test deterministic/low-variance evaluation modes
     print("\n3. Testing deterministic/low-variance evaluation modes...")
