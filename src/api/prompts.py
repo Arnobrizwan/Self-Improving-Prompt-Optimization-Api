@@ -1,0 +1,239 @@
+"""Prompt management API endpoints."""
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+from pydantic import BaseModel
+from typing import Optional, List, Dict, Any
+from src.database.connection import get_db
+from src.core.prompt_manager import PromptManager
+
+router = APIRouter(prefix="/prompts", tags=["prompts"])
+
+
+class PromptCreate(BaseModel):
+    name: str
+    description: Optional[str] = None
+    template: Optional[str] = None
+    input_schema: Optional[Dict[str, Any]] = None
+    output_schema: Optional[Dict[str, Any]] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class VersionCreate(BaseModel):
+    template: str
+    version: Optional[str] = None
+    input_schema: Optional[Dict[str, Any]] = None
+    output_schema: Optional[Dict[str, Any]] = None
+    status: str = "draft"
+    parent_version_id: Optional[int] = None
+    promotion_reason: Optional[str] = None
+    metadata: Optional[Dict[str, Any]] = None
+
+
+class PromoteRequest(BaseModel):
+    reason: Optional[str] = None
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_prompt(
+    prompt_data: PromptCreate,
+    db: Session = Depends(get_db),
+):
+    """Create a new prompt."""
+    manager = PromptManager(db)
+    try:
+        prompt = manager.create_prompt(
+            name=prompt_data.name,
+            description=prompt_data.description,
+            template=prompt_data.template,
+            input_schema=prompt_data.input_schema,
+            output_schema=prompt_data.output_schema,
+            metadata=prompt_data.metadata,
+        )
+        return {
+            "id": prompt.id,
+            "name": prompt.name,
+            "description": prompt.description,
+            "current_version": prompt.current_version,
+            "created_at": prompt.created_at.isoformat(),
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("")
+async def list_prompts(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+):
+    """List all prompts."""
+    manager = PromptManager(db)
+    prompts = manager.list_prompts(skip=skip, limit=limit)
+    return [
+        {
+            "id": p.id,
+            "name": p.name,
+            "description": p.description,
+            "current_version": p.current_version,
+            "created_at": p.created_at.isoformat(),
+        }
+        for p in prompts
+    ]
+
+
+@router.get("/{prompt_id}")
+async def get_prompt(
+    prompt_id: int,
+    db: Session = Depends(get_db),
+):
+    """Get prompt by ID."""
+    manager = PromptManager(db)
+    prompt = manager.get_prompt(prompt_id)
+    if not prompt:
+        raise HTTPException(status_code=404, detail="Prompt not found")
+    
+    return {
+        "id": prompt.id,
+        "name": prompt.name,
+        "description": prompt.description,
+        "current_version": prompt.current_version,
+        "created_at": prompt.created_at.isoformat(),
+        "updated_at": prompt.updated_at.isoformat(),
+    }
+
+
+@router.post("/{prompt_id}/versions", status_code=status.HTTP_201_CREATED)
+async def create_version(
+    prompt_id: int,
+    version_data: VersionCreate,
+    db: Session = Depends(get_db),
+):
+    """Create a new prompt version."""
+    manager = PromptManager(db)
+    try:
+        version = manager.create_version(
+            prompt_id=prompt_id,
+            template=version_data.template,
+            version=version_data.version,
+            input_schema=version_data.input_schema,
+            output_schema=version_data.output_schema,
+            status=version_data.status,
+            parent_version_id=version_data.parent_version_id,
+            promotion_reason=version_data.promotion_reason,
+            metadata=version_data.metadata,
+        )
+        return {
+            "id": version.id,
+            "prompt_id": version.prompt_id,
+            "version": version.version,
+            "status": version.status,
+            "created_at": version.created_at.isoformat(),
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{prompt_id}/versions")
+async def list_versions(
+    prompt_id: int,
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+):
+    """List all versions of a prompt."""
+    manager = PromptManager(db)
+    versions = manager.list_versions(prompt_id, skip=skip, limit=limit)
+    return [
+        {
+            "id": v.id,
+            "version": v.version,
+            "status": v.status,
+            "created_at": v.created_at.isoformat(),
+            "created_by": v.created_by,
+        }
+        for v in versions
+    ]
+
+
+@router.get("/{prompt_id}/versions/{version}")
+async def get_version(
+    prompt_id: int,
+    version: str,
+    db: Session = Depends(get_db),
+):
+    """Get specific prompt version."""
+    manager = PromptManager(db)
+    version_obj = manager.get_version(prompt_id, version)
+    if not version_obj:
+        raise HTTPException(status_code=404, detail="Version not found")
+    
+    return {
+        "id": version_obj.id,
+        "prompt_id": version_obj.prompt_id,
+        "version": version_obj.version,
+        "template": version_obj.template,
+        "input_schema": version_obj.input_schema,
+        "output_schema": version_obj.output_schema,
+        "status": version_obj.status,
+        "parent_version_id": version_obj.parent_version_id,
+        "promotion_reason": version_obj.promotion_reason,
+        "metadata": version_obj.metadata,
+        "created_at": version_obj.created_at.isoformat(),
+    }
+
+
+@router.post("/{prompt_id}/promote")
+async def promote_version(
+    prompt_id: int,
+    request: PromoteRequest,
+    db: Session = Depends(get_db),
+):
+    """Promote a version to active (requires version parameter in query)."""
+    # Note: In a real implementation, you'd want to specify which version to promote
+    # For now, this is a placeholder - you'd need to add version parameter
+    raise HTTPException(
+        status_code=501,
+        detail="Use POST /prompts/{prompt_id}/versions/{version}/promote instead"
+    )
+
+
+@router.post("/{prompt_id}/versions/{version}/promote")
+async def promote_specific_version(
+    prompt_id: int,
+    version: str,
+    request: PromoteRequest,
+    db: Session = Depends(get_db),
+):
+    """Promote a specific version to active."""
+    manager = PromptManager(db)
+    try:
+        promoted = manager.promote_version(
+            prompt_id=prompt_id,
+            version=version,
+            reason=request.reason,
+        )
+        return {
+            "id": promoted.id,
+            "version": promoted.version,
+            "status": promoted.status,
+            "promotion_reason": promoted.promotion_reason,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/{prompt_id}/diff/{version1}/{version2}")
+async def get_diff(
+    prompt_id: int,
+    version1: str,
+    version2: str,
+    db: Session = Depends(get_db),
+):
+    """Get diff between two versions."""
+    manager = PromptManager(db)
+    try:
+        diff = manager.get_diff(prompt_id, version1, version2)
+        return diff
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+

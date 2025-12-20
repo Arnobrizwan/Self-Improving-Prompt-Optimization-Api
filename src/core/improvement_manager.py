@@ -1,0 +1,202 @@
+"""Improvement manager - orchestrates the self-improvement loop."""
+from sqlalchemy.orm import Session
+from typing import Dict, Any, Optional
+from datetime import datetime
+import structlog
+from src.models.prompt import Prompt, PromptVersion
+from src.models.evaluation import EvaluationRun
+from src.models.improvement import ImprovementCycle
+from src.core.prompt_manager import PromptManager
+from src.core.evaluation_manager import EvaluationManager
+from src.core.promotion_manager import PromotionManager
+from src.analyzers.failure_analyzer import FailureAnalyzer
+from src.generators.prompt_generator import PromptGenerator
+from src.providers.factory import ProviderType
+
+logger = structlog.get_logger()
+
+
+class ImprovementManager:
+    """Manages the self-improvement loop."""
+    
+    def __init__(self, db: Session):
+        """
+        Initialize improvement manager.
+        
+        Args:
+            db: Database session
+        """
+        self.db = db
+        self.prompt_manager = PromptManager(db)
+        self.evaluation_manager = EvaluationManager(db)
+        self.promotion_manager = PromotionManager()
+        self.failure_analyzer = FailureAnalyzer()
+        self.prompt_generator = PromptGenerator()
+    
+    async def run_improvement_cycle(
+        self,
+        prompt_id: int,
+        dataset_id: int,
+        created_by: Optional[str] = None,
+    ) -> ImprovementCycle:
+        """
+        Run a complete improvement cycle.
+        
+        Args:
+            prompt_id: Prompt ID to improve
+            dataset_id: Dataset to use for evaluation
+            created_by: User who initiated the cycle
+            
+        Returns:
+            ImprovementCycle object
+        """
+        # Get current active version
+        prompt = self.prompt_manager.get_prompt(prompt_id)
+        if not prompt:
+            raise ValueError(f"Prompt {prompt_id} not found")
+        
+        baseline_version = self.prompt_manager.get_current_version(prompt_id)
+        if not baseline_version:
+            raise ValueError(f"No active version found for prompt {prompt_id}")
+        
+        # Create improvement cycle
+        cycle = ImprovementCycle(
+            prompt_id=prompt_id,
+            status="analyzing",
+            baseline_version_id=baseline_version.id,
+            created_by=created_by,
+        )
+        self.db.add(cycle)
+        self.db.flush()
+        
+        try:
+            # Step 1: Get latest evaluation results
+            logger.info("Step 1: Getting evaluation results", cycle_id=cycle.id)
+            latest_run = self._get_latest_evaluation_run(prompt_id, dataset_id, baseline_version.id)
+            if not latest_run:
+                raise ValueError("No evaluation run found. Run evaluation first.")
+            
+            # Step 2: Analyze failures
+            logger.info("Step 2: Analyzing failures", cycle_id=cycle.id)
+            failed_results = [
+                r for r in latest_run.results
+                if not r.passed
+            ]
+            
+            if not failed_results:
+                cycle.status = "completed"
+                cycle.promotion_decision = "rejected"
+                cycle.promotion_reason = "No failures to analyze - prompt is already perfect"
+                cycle.completed_at = datetime.utcnow()
+                self.db.commit()
+                return cycle
+            
+            analysis_result = await self.failure_analyzer.analyze_failures(
+                latest_run,
+                failed_results,
+            )
+            cycle.analysis_result = analysis_result
+            cycle.status = "generating"
+            self.db.commit()
+            
+            # Step 3: Generate candidate prompt
+            logger.info("Step 3: Generating candidate prompt", cycle_id=cycle.id)
+            generation_result = await self.prompt_generator.generate_candidate(
+                baseline_version,
+                analysis_result,
+            )
+            cycle.generation_rationale = generation_result.get("rationale")
+            cycle.status = "evaluating"
+            self.db.commit()
+            
+            # Step 4: Create candidate version
+            candidate_version = self.prompt_manager.create_version(
+                prompt_id=prompt_id,
+                template=generation_result["template"],
+                status="experimental",
+                parent_version_id=baseline_version.id,
+                promotion_reason=generation_result.get("rationale"),
+                created_by=created_by,
+            )
+            cycle.candidate_version_id = candidate_version.id
+            self.db.commit()
+            
+            # Step 5: Run A/B evaluation
+            logger.info("Step 5: Running A/B evaluation", cycle_id=cycle.id)
+            baseline_run = latest_run  # Reuse existing run if recent enough
+            candidate_run = await self.evaluation_manager.run_evaluation(
+                prompt_version_id=candidate_version.id,
+                dataset_id=dataset_id,
+            )
+            
+            # Step 6: Make promotion decision
+            logger.info("Step 6: Making promotion decision", cycle_id=cycle.id)
+            promotion_result = self.promotion_manager.should_promote(
+                baseline_run=baseline_run,
+                candidate_run=candidate_run,
+                baseline_version=baseline_version,
+                candidate_version=candidate_version,
+            )
+            
+            cycle.evaluation_result = promotion_result
+            cycle.promotion_decision = "promoted" if promotion_result["should_promote"] else "rejected"
+            cycle.promotion_reason = promotion_result["reason"]
+            cycle.status = "completed"
+            cycle.completed_at = datetime.utcnow()
+            
+            # Step 7: Promote if approved
+            if promotion_result["should_promote"]:
+                logger.info("Promoting candidate version", cycle_id=cycle.id)
+                self.prompt_manager.promote_version(
+                    prompt_id=prompt_id,
+                    version=candidate_version.version,
+                    reason=promotion_result["reason"],
+                )
+            
+            self.db.commit()
+            self.db.refresh(cycle)
+            
+            logger.info("Improvement cycle completed", cycle_id=cycle.id, decision=cycle.promotion_decision)
+            return cycle
+            
+        except Exception as e:
+            logger.error("Improvement cycle failed", cycle_id=cycle.id, error=str(e))
+            cycle.status = "failed"
+            cycle.completed_at = datetime.utcnow()
+            cycle.promotion_reason = f"Cycle failed: {str(e)}"
+            self.db.commit()
+            raise
+    
+    def _get_latest_evaluation_run(
+        self,
+        prompt_id: int,
+        dataset_id: int,
+        prompt_version_id: int,
+    ) -> Optional[EvaluationRun]:
+        """Get the latest evaluation run for a prompt version."""
+        from src.models.evaluation import EvaluationRun
+        
+        return self.db.query(EvaluationRun).filter(
+            EvaluationRun.prompt_version_id == prompt_version_id,
+            EvaluationRun.dataset_id == dataset_id,
+            EvaluationRun.status == "completed",
+        ).order_by(EvaluationRun.completed_at.desc()).first()
+    
+    def get_improvement_cycle(self, cycle_id: int) -> Optional[ImprovementCycle]:
+        """Get improvement cycle by ID."""
+        return self.db.query(ImprovementCycle).filter(
+            ImprovementCycle.id == cycle_id
+        ).first()
+    
+    def list_improvement_cycles(
+        self,
+        prompt_id: Optional[int] = None,
+        skip: int = 0,
+        limit: int = 100,
+    ) -> list:
+        """List improvement cycles."""
+        query = self.db.query(ImprovementCycle)
+        if prompt_id:
+            query = query.filter(ImprovementCycle.prompt_id == prompt_id)
+        return query.order_by(ImprovementCycle.started_at.desc()).offset(skip).limit(limit).all()
+

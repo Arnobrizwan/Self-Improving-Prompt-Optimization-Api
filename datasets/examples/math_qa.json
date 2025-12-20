@@ -1,0 +1,72 @@
+{
+  "name": "math_qa",
+  "description": "Simple math question-answering dataset",
+  "test_cases": [
+    {
+      "input": {"question": "What is 2 + 2?"},
+      "expected_output": {"answer": "4"},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "easy",
+        "category": "arithmetic",
+        "critical": false
+      }
+    },
+    {
+      "input": {"question": "What is 10 * 5?"},
+      "expected_output": {"answer": "50"},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "easy",
+        "category": "arithmetic",
+        "critical": false
+      }
+    },
+    {
+      "input": {"question": "Solve: 3x + 5 = 20"},
+      "expected_output": {"answer": "x = 5"},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "medium",
+        "category": "algebra",
+        "critical": true
+      }
+    },
+    {
+      "input": {"question": "What is the square root of 16?"},
+      "expected_output": {"answer": "4"},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "easy",
+        "category": "arithmetic",
+        "critical": false
+      }
+    },
+    {
+      "input": {"question": "Calculate the area of a circle with radius 5"},
+      "expected_output": {"answer": "78.54"},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "medium",
+        "category": "geometry",
+        "critical": false
+      }
+    }
+  ]
+}
+

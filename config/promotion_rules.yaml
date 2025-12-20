@@ -1,0 +1,41 @@
+# Default promotion rules for prompt versions
+# These can be overridden per-prompt via API
+
+default:
+  # Minimum improvement threshold (0.05 = 5% improvement required)
+  min_improvement_threshold: 0.05
+  
+  # Minimum format pass rate (0.95 = 95% of cases must pass format validation)
+  min_format_pass_rate: 0.95
+  
+  # Critical case protection: must not regress on cases marked as critical
+  protect_critical_cases: true
+  
+  # Require statistical significance (p-value < 0.05)
+  require_statistical_significance: false
+  
+  # Minimum number of test cases for evaluation
+  min_test_cases: 10
+  
+  # Dimensions to evaluate
+  dimensions:
+    - correctness
+    - format_adherence
+    - verbosity
+    - safety
+    - consistency
+  
+  # Weight for each dimension in overall score
+  dimension_weights:
+    correctness: 0.4
+    format_adherence: 0.2
+    verbosity: 0.1
+    safety: 0.2
+    consistency: 0.1
+
+# Per-prompt overrides can be specified here
+# Example:
+# prompt_id_123:
+#   min_improvement_threshold: 0.10
+#   protect_critical_cases: true
+

@@ -1,0 +1,46 @@
+{
+  "name": "sentiment_analysis",
+  "description": "Sentiment analysis test cases",
+  "test_cases": [
+    {
+      "input": {"text": "I love this product!"},
+      "expected_output": {"sentiment": "positive", "score": 0.9},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "easy",
+        "category": "positive",
+        "critical": false
+      }
+    },
+    {
+      "input": {"text": "This is terrible and I hate it."},
+      "expected_output": {"sentiment": "negative", "score": 0.9},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "easy",
+        "category": "negative",
+        "critical": false
+      }
+    },
+    {
+      "input": {"text": "It's okay, nothing special."},
+      "expected_output": {"sentiment": "neutral", "score": 0.5},
+      "rubric": {
+        "correctness": true,
+        "format_adherence": true
+      },
+      "metadata": {
+        "difficulty": "medium",
+        "category": "neutral",
+        "critical": true
+      }
+    }
+  ]
+}
+

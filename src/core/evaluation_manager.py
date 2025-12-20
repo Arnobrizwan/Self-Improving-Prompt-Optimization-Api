@@ -1,0 +1,270 @@
+"""Evaluation manager - handles evaluation runs and results."""
+from sqlalchemy.orm import Session
+from sqlalchemy import and_
+from typing import Dict, Any, Optional, List
+from datetime import datetime
+import structlog
+from src.models.evaluation import EvaluationDataset, EvaluationRun, EvaluationResult, EvaluationMetric
+from src.models.prompt import PromptVersion
+from src.evaluators.dimension_evaluator import DimensionEvaluator
+from src.providers.factory import create_provider, ProviderType
+import yaml
+from pathlib import Path
+
+logger = structlog.get_logger()
+
+
+class EvaluationManager:
+    """Manages evaluation runs and results."""
+    
+    def __init__(self, db: Session):
+        """
+        Initialize evaluation manager.
+        
+        Args:
+            db: Database session
+        """
+        self.db = db
+        self.dimension_evaluator = DimensionEvaluator()
+    
+    def create_dataset(
+        self,
+        name: str,
+        description: Optional[str],
+        test_cases: List[Dict[str, Any]],
+    ) -> EvaluationDataset:
+        """
+        Create an evaluation dataset.
+        
+        Args:
+            name: Dataset name
+            description: Dataset description
+            test_cases: List of test cases, each with:
+                - input: Input data
+                - expected_output: Expected output (optional)
+                - rubric: Evaluation rubric (optional)
+                - metadata: Additional metadata (optional)
+                
+        Returns:
+            Created EvaluationDataset
+        """
+        dataset = EvaluationDataset(
+            name=name,
+            description=description,
+            test_cases=test_cases,
+        )
+        self.db.add(dataset)
+        self.db.commit()
+        self.db.refresh(dataset)
+        
+        logger.info("Created evaluation dataset", dataset_id=dataset.id, name=name)
+        return dataset
+    
+    def get_dataset(self, dataset_id: int) -> Optional[EvaluationDataset]:
+        """Get dataset by ID."""
+        return self.db.query(EvaluationDataset).filter(EvaluationDataset.id == dataset_id).first()
+    
+    async def run_evaluation(
+        self,
+        prompt_version_id: int,
+        dataset_id: int,
+        dimensions: Optional[List[str]] = None,
+        provider_type: ProviderType = ProviderType.OPENAI,
+        model: Optional[str] = None,
+        **kwargs
+    ) -> EvaluationRun:
+        """
+        Run evaluation for a prompt version on a dataset.
+        
+        Args:
+            prompt_version_id: Prompt version ID
+            dataset_id: Dataset ID
+            dimensions: Dimensions to evaluate (defaults to all)
+            provider_type: LLM provider to use
+            model: Model name (uses default if not provided)
+            **kwargs: Additional parameters
+            
+        Returns:
+            EvaluationRun object
+        """
+        # Get prompt version and dataset
+        prompt_version = self.db.query(PromptVersion).filter(
+            PromptVersion.id == prompt_version_id
+        ).first()
+        if not prompt_version:
+            raise ValueError(f"Prompt version {prompt_version_id} not found")
+        
+        dataset = self.get_dataset(dataset_id)
+        if not dataset:
+            raise ValueError(f"Dataset {dataset_id} not found")
+        
+        # Create evaluation run
+        run = EvaluationRun(
+            prompt_version_id=prompt_version_id,
+            dataset_id=dataset_id,
+            status="running",
+            started_at=datetime.utcnow(),
+            total_test_cases=len(dataset.test_cases),
+        )
+        self.db.add(run)
+        self.db.flush()
+        
+        # Create LLM provider
+        provider = create_provider(provider_type, model=model)
+        
+        # Load dimension weights from config
+        weights = self._load_dimension_weights()
+        
+        try:
+            passed_count = 0
+            failed_count = 0
+            all_dimension_scores = {dim: [] for dim in (dimensions or [])}
+            
+            # Evaluate each test case
+            for idx, test_case in enumerate(dataset.test_cases):
+                input_data = test_case.get("input", {})
+                expected_output = test_case.get("expected_output")
+                rubric = test_case.get("rubric", {})
+                metadata = test_case.get("metadata", {})
+                
+                # Generate response using prompt
+                try:
+                    # Format prompt template with input data
+                    formatted_prompt = prompt_version.template.format(**input_data)
+                    
+                    # Generate response
+                    response = await provider.generate(
+                        prompt=formatted_prompt,
+                        model=model,
+                        **kwargs
+                    )
+                    actual_output = response.content
+                    
+                    # Evaluate across dimensions
+                    dimension_results = await self.dimension_evaluator.evaluate_all_dimensions(
+                        input_data=input_data,
+                        expected_output=expected_output,
+                        actual_output=actual_output,
+                        dimensions=dimensions,
+                        output_schema=prompt_version.output_schema,
+                        **rubric
+                    )
+                    
+                    # Calculate overall score
+                    overall_score = self.dimension_evaluator.calculate_overall_score(
+                        dimension_results,
+                        weights=weights,
+                    )
+                    
+                    passed = overall_score >= 0.5  # Threshold
+                    if passed:
+                        passed_count += 1
+                    else:
+                        failed_count += 1
+                    
+                    # Store per-dimension scores
+                    dimension_scores = {dim: result.score for dim, result in dimension_results.items()}
+                    for dim, score in dimension_scores.items():
+                        all_dimension_scores[dim].append(score)
+                    
+                    # Create evaluation result
+                    result = EvaluationResult(
+                        run_id=run.id,
+                        test_case_id=idx,
+                        input_data=input_data,
+                        expected_output=expected_output,
+                        actual_output=actual_output,
+                        scores=dimension_scores,
+                        passed=passed,
+                    )
+                    self.db.add(result)
+                    
+                except Exception as e:
+                    logger.error(f"Error evaluating test case {idx}", error=str(e))
+                    failed_count += 1
+                    
+                    result = EvaluationResult(
+                        run_id=run.id,
+                        test_case_id=idx,
+                        input_data=input_data,
+                        expected_output=expected_output,
+                        actual_output="",
+                        scores={},
+                        passed=False,
+                        error_message=str(e),
+                    )
+                    self.db.add(result)
+            
+            # Calculate overall metrics
+            overall_score = passed_count / len(dataset.test_cases) if dataset.test_cases else 0.0
+            
+            # Create dimension metrics
+            for dimension, scores in all_dimension_scores.items():
+                if scores:
+                    avg_score = sum(scores) / len(scores)
+                    metric = EvaluationMetric(
+                        run_id=run.id,
+                        dimension=dimension,
+                        score=avg_score,
+                    )
+                    self.db.add(metric)
+            
+            # Update run status
+            run.status = "completed"
+            run.completed_at = datetime.utcnow()
+            run.passed_test_cases = passed_count
+            run.failed_test_cases = failed_count
+            run.overall_score = overall_score
+            
+            self.db.commit()
+            self.db.refresh(run)
+            
+            logger.info(
+                "Evaluation completed",
+                run_id=run.id,
+                passed=passed_count,
+                failed=failed_count,
+                overall_score=overall_score,
+            )
+            
+            return run
+            
+        except Exception as e:
+            logger.error("Evaluation failed", error=str(e))
+            run.status = "failed"
+            run.completed_at = datetime.utcnow()
+            self.db.commit()
+            raise
+    
+    def get_evaluation_run(self, run_id: int) -> Optional[EvaluationRun]:
+        """Get evaluation run by ID."""
+        return self.db.query(EvaluationRun).filter(EvaluationRun.id == run_id).first()
+    
+    def get_evaluation_results(self, run_id: int) -> List[EvaluationResult]:
+        """Get all results for an evaluation run."""
+        return self.db.query(EvaluationResult).filter(
+            EvaluationResult.run_id == run_id
+        ).all()
+    
+    def get_evaluation_metrics(self, run_id: int) -> List[EvaluationMetric]:
+        """Get all metrics for an evaluation run."""
+        return self.db.query(EvaluationMetric).filter(
+            EvaluationMetric.run_id == run_id
+        ).all()
+    
+    def _load_dimension_weights(self) -> Dict[str, float]:
+        """Load dimension weights from config."""
+        config_path = Path("config/promotion_rules.yaml")
+        if not config_path.exists():
+            return {}
+        
+        try:
+            with open(config_path) as f:
+                config = yaml.safe_load(f)
+            
+            default_config = config.get("default", {})
+            return default_config.get("dimension_weights", {})
+        except Exception as e:
+            logger.warning("Failed to load dimension weights", error=str(e))
+            return {}
+
