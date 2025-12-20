@@ -39,7 +39,7 @@ class PromptVersion(Base):
     promotion_reason = Column(Text)
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     created_by = Column(String(255))
-    metadata = Column(JSONB)
+    metadata_json = Column("metadata", JSONB)  # Column name is "metadata" in DB, but attribute is metadata_json
     
     # Relationships
     prompt = relationship("Prompt", back_populates="versions")

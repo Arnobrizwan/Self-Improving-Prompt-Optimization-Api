@@ -15,9 +15,9 @@ class ImprovementCycle(Base):
     status = Column(String(20), nullable=False, default="pending", index=True)
     baseline_version_id = Column(Integer, ForeignKey("prompt_versions.id"), nullable=False)
     candidate_version_id = Column(Integer, ForeignKey("prompt_versions.id"))
-    analysis_result = Column(JSONB)
+    analysis_result_json = Column("analysis_result", JSONB)  # Renamed to avoid conflicts
     generation_rationale = Column(Text)
-    evaluation_result = Column(JSONB)
+    evaluation_result_json = Column("evaluation_result", JSONB)  # Renamed to avoid conflicts
     promotion_decision = Column(String(20))  # promoted, rejected, pending
     promotion_reason = Column(Text)
     cost_estimate = Column(Numeric(10, 4))

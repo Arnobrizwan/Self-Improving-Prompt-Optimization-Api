@@ -30,14 +30,17 @@ async def generate_explanation(
         if parent:
             parent_template = parent.template
     
+    prev_version_text = ""
+    if parent_template:
+        prev_version_text = f"Previous Version:\n{parent_template}\n\n"
+    
     prompt = f"""Explain why this prompt version was created or promoted.
 
 Version: {version.version}
 Status: {version.status}
 Promotion Reason: {version.promotion_reason or "N/A"}
 
-{f"Previous Version:\n{parent_template}\n\n" if parent_template else ""}
-Current Version:
+{prev_version_text}Current Version:
 {version.template}
 
 Provide a clear, concise explanation of:

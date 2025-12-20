@@ -1,0 +1,145 @@
+import React, { useState } from 'react';
+import { promptsAPI, evaluationsAPI } from '../services/api';
+
+function EvaluationPanel({ prompt }) {
+  const [dataset, setDataset] = useState({ test_cases: [] });
+  const [evaluation, setEvaluation] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  const sampleDataset = {
+    name: `eval_${prompt.name}_${Date.now()}`,
+    description: `Evaluation dataset for ${prompt.name}`,
+    test_cases: [
+      {
+        input: { question: "What is 2+2?" },
+        expected_output: { answer: "4" },
+        rubric: { correctness: true, format_adherence: true }
+      },
+      {
+        input: { question: "What is 10*5?" },
+        expected_output: { answer: "50" },
+        rubric: { correctness: true, format_adherence: true }
+      }
+    ]
+  };
+
+  const handleCreateDataset = async () => {
+    try {
+      setLoading(true);
+      const response = await evaluationsAPI.createDataset(sampleDataset);
+      setDataset(response.data);
+      setError(null);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRunEvaluation = async () => {
+    if (!prompt.current_version) {
+      setError('No active version found. Please create a version first.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const versionResponse = await promptsAPI.getVersion(prompt.id, prompt.current_version);
+      const versionId = versionResponse.data.id;
+
+      const response = await evaluationsAPI.runEvaluation({
+        prompt_version_id: versionId,
+        dataset_id: dataset.id,
+        provider_type: 'openai',
+      });
+
+      // Poll for completion
+      const pollInterval = setInterval(async () => {
+        try {
+          const statusResponse = await evaluationsAPI.getEvaluation(response.data.id);
+          if (statusResponse.data.status === 'completed') {
+            clearInterval(pollInterval);
+            setEvaluation(statusResponse.data);
+            setLoading(false);
+          } else if (statusResponse.data.status === 'failed') {
+            clearInterval(pollInterval);
+            setError('Evaluation failed');
+            setLoading(false);
+          }
+        } catch (err) {
+          clearInterval(pollInterval);
+          setError(err.message);
+          setLoading(false);
+        }
+      }, 2000);
+    } catch (err) {
+      setError(err.response?.data?.detail || err.message);
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div>
+      <h3>Run Evaluation</h3>
+      {error && <div className="error">{error}</div>}
+
+      {!dataset.id && (
+        <div>
+          <p>Create a test dataset first:</p>
+          <button 
+            className="btn btn-primary" 
+            onClick={handleCreateDataset}
+            disabled={loading}
+          >
+            {loading ? 'Creating...' : 'Create Sample Dataset'}
+          </button>
+        </div>
+      )}
+
+      {dataset.id && !evaluation && (
+        <div>
+          <p>Dataset created: {dataset.name}</p>
+          <button 
+            className="btn btn-success" 
+            onClick={handleRunEvaluation}
+            disabled={loading}
+          >
+            {loading ? 'Running Evaluation...' : 'Run Evaluation'}
+          </button>
+        </div>
+      )}
+
+      {evaluation && (
+        <div>
+          <h4>Evaluation Results</h4>
+          <div className="grid">
+            <div className="metric-card">
+              <h4>Overall Score</h4>
+              <div className="value">{(evaluation.overall_score * 100).toFixed(1)}%</div>
+            </div>
+            <div className="metric-card">
+              <h4>Passed</h4>
+              <div className="value">{evaluation.passed_test_cases}</div>
+            </div>
+            <div className="metric-card">
+              <h4>Failed</h4>
+              <div className="value">{evaluation.failed_test_cases}</div>
+            </div>
+          </div>
+          {evaluation.metrics && (
+            <div style={{ marginTop: '1rem' }}>
+              <h4>Dimension Scores</h4>
+              <div className="code-block">
+                <pre>{JSON.stringify(evaluation.metrics, null, 2)}</pre>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default EvaluationPanel;
+

@@ -35,7 +35,7 @@ class EvaluationRun(Base):
     passed_test_cases = Column(Integer)
     failed_test_cases = Column(Integer)
     overall_score = Column(Numeric(5, 4))  # 0.0000 to 1.0000
-    metadata = Column(JSONB)
+    metadata_json = Column("metadata", JSONB)  # Column name is "metadata" in DB, but attribute is metadata_json
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     
     # Relationships
@@ -73,7 +73,7 @@ class EvaluationMetric(Base):
     run_id = Column(Integer, ForeignKey("evaluation_runs.id", ondelete="CASCADE"), nullable=False, index=True)
     dimension = Column(String(50), nullable=False)  # correctness, format_adherence, etc.
     score = Column(Numeric(5, 4), nullable=False)  # 0.0000 to 1.0000
-    metadata = Column(JSONB)
+    metadata_json = Column("metadata", JSONB)  # Column name is "metadata" in DB, but attribute is metadata_json
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
     
     # Relationships
