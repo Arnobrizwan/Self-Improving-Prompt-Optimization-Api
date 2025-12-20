@@ -125,7 +125,8 @@ class EvaluationManager:
         try:
             passed_count = 0
             failed_count = 0
-            all_dimension_scores = {dim: [] for dim in (dimensions or [])}
+            # Initialize dimension scores dictionary - will be populated dynamically
+            all_dimension_scores = {}
             
             # Evaluate each test case
             for idx, test_case in enumerate(dataset.test_cases):
@@ -148,11 +149,11 @@ class EvaluationManager:
                     if cached_result:
                         logger.debug("Using cached evaluation result", test_case_id=idx)
                         actual_output = cached_result.get("actual_output", "")
-                        # Convert cached dimension_results back to DimensionResult objects
-                        from src.evaluators.base import DimensionResult
+                        # Convert cached dimension_results back to EvaluationResult objects
+                        from src.evaluators.base import EvaluationResult as EvalResult
                         dimension_results = {}
                         for dim, result_data in cached_result.get("dimension_results", {}).items():
-                            dimension_results[dim] = DimensionResult(
+                            dimension_results[dim] = EvalResult(
                                 score=result_data.get("score", 0.0),
                                 passed=result_data.get("passed", False),
                             )
