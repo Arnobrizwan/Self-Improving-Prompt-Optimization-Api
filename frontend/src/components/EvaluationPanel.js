@@ -80,28 +80,41 @@ function EvaluationPanel({ prompt }) {
   };
 
   return (
-    <div>
+    <div className="evaluation-panel">
       <h3>Run Evaluation</h3>
       {error && <div className="error">{error}</div>}
 
       {!dataset.id && (
-        <div>
-          <p>Create a test dataset first:</p>
+        <div className="evaluation-step">
+          <div className="step-header">
+            <span className="step-number">1</span>
+            <h4>Create Test Dataset</h4>
+          </div>
+          <p className="step-description">Create a test dataset with sample test cases to evaluate your prompt.</p>
           <button 
-            className="btn btn-primary" 
+            className="btn btn-primary btn-large" 
             onClick={handleCreateDataset}
             disabled={loading}
           >
-            {loading ? 'Creating...' : 'Create Sample Dataset'}
+            {loading ? 'Creating Dataset...' : 'Create Sample Dataset'}
           </button>
         </div>
       )}
 
       {dataset.id && !evaluation && (
-        <div>
-          <p>Dataset created: {dataset.name}</p>
+        <div className="evaluation-step">
+          <div className="step-header">
+            <span className="step-number step-complete">✓</span>
+            <h4>Dataset Created</h4>
+          </div>
+          <p className="step-description">Dataset: <strong>{dataset.name}</strong></p>
+          <div className="step-header" style={{ marginTop: '2rem' }}>
+            <span className="step-number">2</span>
+            <h4>Run Evaluation</h4>
+          </div>
+          <p className="step-description">Run the evaluation against the test dataset to see how your prompt performs.</p>
           <button 
-            className="btn btn-success" 
+            className="btn btn-success btn-large" 
             onClick={handleRunEvaluation}
             disabled={loading}
           >

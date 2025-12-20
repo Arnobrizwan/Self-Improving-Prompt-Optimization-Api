@@ -56,6 +56,9 @@
   padding: 2rem;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
   margin-bottom: 2rem;
+  overflow: hidden;
+  word-wrap: break-word;
+  word-break: break-word;
 }
 
 .card h2 {
@@ -68,6 +71,48 @@
   color: #555;
   margin-bottom: 1rem;
   font-size: 1.2rem;
+}
+
+/* Prompt card specific styles */
+.prompt-card {
+  min-height: 180px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.prompt-name {
+  color: #555;
+  margin-bottom: 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  word-break: break-all;
+  line-height: 1.3;
+}
+
+.prompt-description {
+  color: #666;
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+  flex-grow: 1;
+  word-wrap: break-word;
+  word-break: break-word;
+}
+
+.prompt-badges {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .btn {
@@ -268,9 +313,16 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 1.5rem;
   margin-top: 1.5rem;
+}
+
+/* Ensure cards don't overflow */
+.grid .card {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .metric-card {
@@ -290,5 +342,92 @@
 .metric-card .value {
   font-size: 2rem;
   font-weight: 700;
+}
+
+/* Evaluation Panel Styles */
+.evaluation-panel {
+  padding: 1rem 0;
+}
+
+.evaluation-step {
+  background: #f8f9fa;
+  border-radius: 12px;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-left: 4px solid #667eea;
+}
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.step-number {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: #667eea;
+  color: white;
+  border-radius: 50%;
+  font-weight: 600;
+  font-size: 0.9rem;
+  flex-shrink: 0;
+}
+
+.step-number.step-complete {
+  background: #28a745;
+  font-size: 1.2rem;
+}
+
+.step-header h4 {
+  margin: 0;
+  color: #333;
+  font-size: 1.1rem;
+}
+
+.step-description {
+  color: #666;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.btn-large {
+  padding: 1rem 2rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* Template Display */
+.template-display {
+  background: #f8f9fa;
+  border: 1px solid #e0e0e0;
+  padding: 1.5rem;
+  border-radius: 8px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  max-height: 400px;
+  overflow-y: auto;
+  color: #333;
+}
+
+.code-block {
+  background: #f4f4f4;
+  padding: 1rem;
+  border-radius: 8px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.9rem;
+  overflow-x: auto;
+  margin: 1rem 0;
+  max-width: 100%;
+  word-wrap: break-word;
+  word-break: break-word;
 }
 

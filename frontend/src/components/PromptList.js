@@ -36,13 +36,15 @@ function PromptList({ onSelectPrompt }) {
           {prompts.map((prompt) => (
             <div 
               key={prompt.id} 
-              className="card"
+              className="card prompt-card"
               style={{ cursor: 'pointer', padding: '1.5rem' }}
               onClick={() => onSelectPrompt(prompt)}
             >
-              <h3>{prompt.name}</h3>
-              <p style={{ color: '#666', marginBottom: '1rem' }}>{prompt.description || 'No description'}</p>
-              <div>
+              <h3 className="prompt-name" title={prompt.name}>{prompt.name}</h3>
+              <p className="prompt-description" title={prompt.description || 'No description'}>
+                {prompt.description || 'No description'}
+              </p>
+              <div className="prompt-badges">
                 <span className="badge badge-info">Version: {prompt.current_version || 'N/A'}</span>
                 <span className="badge badge-success">ID: {prompt.id}</span>
               </div>

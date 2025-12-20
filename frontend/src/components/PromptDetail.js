@@ -14,7 +14,15 @@ function PromptDetail({ prompt, onBack, onSelectPrompt }) {
       const response = await promptsAPI.listVersions(prompt.id);
       setVersions(response.data);
       if (response.data.length > 0 && !selectedVersion) {
-        setSelectedVersion(response.data[0]);
+        // Load full version details including template
+        const firstVersion = response.data[0];
+        try {
+          const versionDetails = await promptsAPI.getVersion(prompt.id, firstVersion.version);
+          setSelectedVersion(versionDetails.data);
+        } catch (err) {
+          console.error('Failed to load version details:', err);
+          setSelectedVersion(firstVersion);
+        }
       }
     } catch (err) {
       console.error('Failed to load versions:', err);
@@ -100,10 +108,45 @@ function PromptDetail({ prompt, onBack, onSelectPrompt }) {
           {activeTab === 'overview' && (
             <div>
               <h3>Prompt Information</h3>
-              {selectedVersion && (
+              {selectedVersion ? (
                 <div>
                   <h4>Template (Version {selectedVersion.version}):</h4>
-                  <div className="code-block">{selectedVersion.template}</div>
+                  <div className="code-block template-display">
+                    {selectedVersion.template || 'No template available'}
+                  </div>
+                  {selectedVersion.input_schema && (
+                    <div style={{ marginTop: '1rem' }}>
+                      <h4>Input Schema:</h4>
+                      <div className="code-block">
+                        <pre>{JSON.stringify(selectedVersion.input_schema, null, 2)}</pre>
+                      </div>
+                    </div>
+                  )}
+                  {selectedVersion.output_schema && (
+                    <div style={{ marginTop: '1rem' }}>
+                      <h4>Output Schema:</h4>
+                      <div className="code-block">
+                        <pre>{JSON.stringify(selectedVersion.output_schema, null, 2)}</pre>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <p>No version selected. Please select a version from the Versions tab.</p>
+                  {versions.length > 0 && (
+                    <button 
+                      className="btn btn-primary"
+                      onClick={() => {
+                        const firstVersion = versions[0];
+                        promptsAPI.getVersion(prompt.id, firstVersion.version).then(res => {
+                          setSelectedVersion(res.data);
+                        });
+                      }}
+                    >
+                      Load Latest Version
+                    </button>
+                  )}
                 </div>
               )}
             </div>
