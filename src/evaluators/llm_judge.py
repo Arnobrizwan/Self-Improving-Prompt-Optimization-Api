@@ -81,7 +81,11 @@ class LLMJudge(Evaluator):
             )
             if cached_result:
                 logger.debug("Using cached judge response", dimension=self.dimension)
-                return EvaluationResult(**cached_result)
+                # Handle both dict and EvaluationResult formats
+                if isinstance(cached_result, dict):
+                    return EvaluationResult(**cached_result)
+                else:
+                    return cached_result
         
         # Format user prompt
         user_prompt = self.user_template.format(
