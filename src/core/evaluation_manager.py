@@ -259,6 +259,90 @@ class EvaluationManager:
             EvaluationMetric.run_id == run_id
         ).all()
     
+    def compare_evaluation_runs(
+        self,
+        baseline_run_id: int,
+        candidate_run_id: int,
+    ) -> Dict[str, Any]:
+        """
+        Compare two evaluation runs to identify improved and regressed cases.
+        
+        Args:
+            baseline_run_id: Baseline evaluation run ID
+            candidate_run_id: Candidate evaluation run ID
+            
+        Returns:
+            Dictionary with:
+                - improved: List of test cases that improved
+                - regressed: List of test cases that regressed
+                - unchanged: List of test cases that stayed the same
+                - summary: Summary statistics
+        """
+        baseline_results = self.get_evaluation_results(baseline_run_id)
+        candidate_results = self.get_evaluation_results(candidate_run_id)
+        
+        # Create lookup by test_case_id
+        baseline_map = {r.test_case_id: r for r in baseline_results}
+        candidate_map = {r.test_case_id: r for r in candidate_results}
+        
+        improved = []
+        regressed = []
+        unchanged = []
+        
+        # Compare all test cases
+        all_case_ids = set(baseline_map.keys()) | set(candidate_map.keys())
+        
+        for case_id in all_case_ids:
+            baseline_result = baseline_map.get(case_id)
+            candidate_result = candidate_map.get(case_id)
+            
+            if not baseline_result or not candidate_result:
+                continue  # Skip if either is missing
+            
+            # Calculate overall scores (average of dimension scores)
+            baseline_score = sum(baseline_result.scores.values()) / len(baseline_result.scores) if baseline_result.scores else 0.0
+            candidate_score = sum(candidate_result.scores.values()) / len(candidate_result.scores) if candidate_result.scores else 0.0
+            
+            delta = candidate_score - baseline_score
+            threshold = 0.01  # 1% change threshold
+            
+            case_comparison = {
+                "test_case_id": case_id,
+                "input_data": baseline_result.input_data,
+                "baseline": {
+                    "score": baseline_score,
+                    "passed": baseline_result.passed,
+                    "scores": baseline_result.scores,
+                    "actual_output": baseline_result.actual_output,
+                },
+                "candidate": {
+                    "score": candidate_score,
+                    "passed": candidate_result.passed,
+                    "scores": candidate_result.scores,
+                    "actual_output": candidate_result.actual_output,
+                },
+                "delta": delta,
+            }
+            
+            if delta > threshold:
+                improved.append(case_comparison)
+            elif delta < -threshold:
+                regressed.append(case_comparison)
+            else:
+                unchanged.append(case_comparison)
+        
+        return {
+            "improved": improved,
+            "regressed": regressed,
+            "unchanged": unchanged,
+            "summary": {
+                "total_cases": len(all_case_ids),
+                "improved_count": len(improved),
+                "regressed_count": len(regressed),
+                "unchanged_count": len(unchanged),
+            },
+        }
+    
     def _load_dimension_weights(self) -> Dict[str, float]:
         """Load dimension weights from config."""
         config_path = Path("config/promotion_rules.yaml")

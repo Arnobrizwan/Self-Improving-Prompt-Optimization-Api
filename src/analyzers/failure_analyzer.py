@@ -104,7 +104,7 @@ class FailureAnalyzer:
                 summary_parts.append(f"Error: {result.error_message}")
             if result.scores:
                 summary_parts.append(f"Scores: {result.scores}")
-            summary_parts.append(f"Reason: {result.reason}")
+            # Note: EvaluationResult doesn't have a 'reason' field, use error_message or scores
         
         return "\n".join(summary_parts)
     

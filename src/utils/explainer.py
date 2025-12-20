@@ -34,7 +34,37 @@ async def generate_explanation(
     if parent_template:
         prev_version_text = f"Previous Version:\n{parent_template}\n\n"
     
-    prompt = f"""Explain why this prompt version was created or promoted.
+    # Check if this version was rejected (from improvement cycles)
+    from src.models.improvement import ImprovementCycle
+    improvement_cycle = db.query(ImprovementCycle).filter(
+        ImprovementCycle.candidate_version_id == version.id
+    ).first()
+    
+    is_rejected = False
+    rejection_reason = None
+    if improvement_cycle and improvement_cycle.promotion_decision == "rejected":
+        is_rejected = True
+        rejection_reason = improvement_cycle.promotion_reason
+    
+    if is_rejected:
+        prompt = f"""Explain why this prompt version was rejected.
+
+Version: {version.version}
+Status: {version.status}
+Rejection Reason: {rejection_reason or "N/A"}
+
+{prev_version_text}Rejected Version:
+{version.template}
+
+Provide a clear, concise explanation of:
+1. What changed from the previous version (if applicable)
+2. Why this version was rejected
+3. What issues prevented its promotion
+
+Keep the explanation under 200 words and make it accessible to non-technical users.
+"""
+    else:
+        prompt = f"""Explain why this prompt version was created or promoted.
 
 Version: {version.version}
 Status: {version.status}

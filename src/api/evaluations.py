@@ -160,6 +160,25 @@ async def get_evaluation_breakdown(
     }
 
 
+@router.get("/compare/{baseline_run_id}/{candidate_run_id}")
+async def compare_evaluations(
+    baseline_run_id: int,
+    candidate_run_id: int,
+    db: Session = Depends(get_db),
+):
+    """Compare two evaluation runs to identify improved and regressed cases."""
+    manager = EvaluationManager(db)
+    
+    try:
+        comparison = manager.compare_evaluation_runs(
+            baseline_run_id=baseline_run_id,
+            candidate_run_id=candidate_run_id,
+        )
+        return comparison
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.get("/prompts/{prompt_id}")
 async def get_prompt_evaluations(
     prompt_id: int,

@@ -5,7 +5,7 @@ from typing import Optional, List, Dict, Any, Tuple
 import semantic_version
 import structlog
 from src.models.prompt import Prompt, PromptVersion, PromptLineage, PromptMetadata
-from src.utils.diff import generate_diff, format_diff_html, calculate_diff_stats
+from src.utils.diff import generate_diff, format_diff_html, format_diff_unified, calculate_diff_stats
 
 logger = structlog.get_logger()
 
