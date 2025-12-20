@@ -134,9 +134,35 @@ class ImprovementManager:
             self.db.commit()
             
             # Step 4: Create candidate version
+            # Generate a unique version number by incrementing from baseline
+            try:
+                next_version = baseline_version.get_next_version("patch")
+            except Exception:
+                # Fallback: use timestamp-based version if semantic versioning fails
+                import time
+                next_version = f"1.0.{int(time.time()) % 10000}"
+            
+            # Ensure version doesn't already exist - if it does, try next patch version
+            existing_version = self.prompt_manager.get_version(prompt_id, next_version)
+            if existing_version:
+                # Try incrementing patch version multiple times until we find a free one
+                base_version = semantic_version.Version(next_version)
+                for i in range(1, 100):  # Try up to 100 patch increments
+                    try:
+                        candidate_version_str = f"{base_version.major}.{base_version.minor}.{base_version.patch + i}"
+                        if not self.prompt_manager.get_version(prompt_id, candidate_version_str):
+                            next_version = candidate_version_str
+                            break
+                    except Exception:
+                        # If version parsing fails, use timestamp
+                        import time
+                        next_version = f"1.0.{int(time.time()) % 10000}"
+                        break
+            
             candidate_version = self.prompt_manager.create_version(
                 prompt_id=prompt_id,
                 template=generation_result["template"],
+                version=next_version,
                 status="experimental",
                 parent_version_id=baseline_version.id,
                 promotion_reason=generation_result.get("rationale"),
