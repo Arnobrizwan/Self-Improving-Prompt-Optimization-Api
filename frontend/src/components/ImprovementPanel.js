@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { improvementsAPI, evaluationsAPI } from '../services/api';
+import { improvementsAPI, evaluationsAPI, promptsAPI } from '../services/api';
 
-function ImprovementPanel({ prompt }) {
+function ImprovementPanel({ prompt, onSwitchTab }) {
   const [cycles, setCycles] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [datasetId, setDatasetId] = useState(null);
+  const [hasActiveVersion, setHasActiveVersion] = useState(false);
 
   const loadCycles = async () => {
     try {
@@ -30,8 +31,28 @@ function ImprovementPanel({ prompt }) {
   useEffect(() => {
     loadCycles();
     loadDataset();
+    checkActiveVersion();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prompt.id]);
+
+  const checkActiveVersion = async () => {
+    // Check if prompt has current_version
+    if (prompt.current_version) {
+      setHasActiveVersion(true);
+      return;
+    }
+    
+    // If not, check versions list for active version
+    try {
+      const versionsResponse = await promptsAPI.listVersions(prompt.id);
+      const versions = versionsResponse.data;
+      const active = versions.find(v => v.status === 'active');
+      setHasActiveVersion(!!active);
+    } catch (err) {
+      console.error('Failed to check versions:', err);
+      setHasActiveVersion(false);
+    }
+  };
 
   const handleRunImprovement = async () => {
     if (!datasetId) {
@@ -78,20 +99,48 @@ function ImprovementPanel({ prompt }) {
       <h3>Self-Improvement Cycle</h3>
       {error && <div className="error">{error}</div>}
 
-      <div style={{ marginBottom: '2rem' }}>
-        <button 
-          className="btn btn-primary" 
-          onClick={handleRunImprovement}
-          disabled={loading || !datasetId}
-        >
-          {loading ? 'Running Improvement Cycle...' : 'Run Improvement Cycle'}
-        </button>
-        {!datasetId && (
-          <p style={{ color: '#666', marginTop: '0.5rem' }}>
-            Note: Run an evaluation first to create a dataset.
+      {!hasActiveVersion && (
+        <div className="evaluation-step" style={{ borderLeftColor: '#ffc107', marginBottom: '2rem' }}>
+          <div className="step-header">
+            <span className="step-number" style={{ background: '#ffc107' }}>!</span>
+            <h4>No Active Version</h4>
+          </div>
+          <p className="step-description">
+            This prompt doesn't have an active version. You need to create and promote a version first.
           </p>
-        )}
-      </div>
+          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+            <button 
+              className="btn btn-warning" 
+              onClick={() => {
+                if (onSwitchTab) {
+                  onSwitchTab('versions');
+                } else {
+                  alert('Please go to the Versions tab to create or promote a version first.');
+                }
+              }}
+            >
+              Go to Versions Tab
+            </button>
+          </div>
+        </div>
+      )}
+
+      {hasActiveVersion && (
+        <div style={{ marginBottom: '2rem' }}>
+          <button 
+            className="btn btn-primary" 
+            onClick={handleRunImprovement}
+            disabled={loading || !datasetId}
+          >
+            {loading ? 'Running Improvement Cycle...' : 'Run Improvement Cycle'}
+          </button>
+          {!datasetId && (
+            <p style={{ color: '#666', marginTop: '0.5rem' }}>
+              Note: Run an evaluation first to create a dataset.
+            </p>
+          )}
+        </div>
+      )}
 
       {cycles.length > 0 && (
         <div>
