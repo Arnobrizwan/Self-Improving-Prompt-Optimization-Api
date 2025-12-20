@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     ENVIRONMENT: str = "development"
     LOG_LEVEL: str = "INFO"
     API_PREFIX: str = "/api/v1"
+    CORS_ORIGINS: Optional[str] = None  # Comma-separated list of allowed origins
     
     # Cost Controls
     MAX_COST_PER_IMPROVEMENT_CYCLE: float = 10.0
