@@ -147,7 +147,16 @@ class ImprovementManager:
             
             # Step 5: Run A/B evaluation
             logger.info("Step 5: Running A/B evaluation", cycle_id=cycle.id)
-            baseline_run = latest_run  # Reuse existing run if recent enough
+            # Ensure we have a baseline run - if latest_run is None or old, run new evaluation
+            if not latest_run:
+                logger.info("No baseline evaluation found, running new evaluation", cycle_id=cycle.id)
+                baseline_run = await self.evaluation_manager.run_evaluation(
+                    prompt_version_id=baseline_version.id,
+                    dataset_id=dataset_id,
+                )
+            else:
+                baseline_run = latest_run
+            
             candidate_run = await self.evaluation_manager.run_evaluation(
                 prompt_version_id=candidate_version.id,
                 dataset_id=dataset_id,
