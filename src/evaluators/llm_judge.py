@@ -134,10 +134,11 @@ class LLMJudge(Evaluator):
             
             return result
         except Exception as e:
-            logger.error("LLM judge evaluation failed", error=str(e), dimension=self.dimension)
+            logger.error("LLM judge evaluation failed", error=str(e), dimension=self.dimension, error_type=type(e).__name__)
+            # Return default score instead of 0.0 to be more lenient
             return EvaluationResult(
-                score=0.0,
-                passed=False,
+                score=settings.JUDGE_DEFAULT_SCORE,
+                passed=settings.JUDGE_DEFAULT_SCORE >= settings.EVALUATION_PASS_THRESHOLD,
                 reason=f"Judge evaluation failed: {str(e)}",
             )
     

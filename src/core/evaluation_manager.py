@@ -169,6 +169,10 @@ class EvaluationManager:
                         # Format prompt template with input data
                         formatted_prompt = prompt_version.template.format(**input_data)
                         
+                        # If output schema is JSON, add instruction to output JSON
+                        if prompt_version.output_schema and prompt_version.output_schema.get("type") == "object":
+                            formatted_prompt += "\n\nIMPORTANT: You must respond with valid JSON only. Do not include any text before or after the JSON."
+                        
                         # Generate response
                         response = await provider.generate(
                             prompt=formatted_prompt,

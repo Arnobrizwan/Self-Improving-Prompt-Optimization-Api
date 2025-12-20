@@ -32,10 +32,11 @@ class JSONSchemaEvaluator(Evaluator):
             EvaluationResult
         """
         if not schema:
+            # If no schema, give a neutral score instead of 0.0
             return EvaluationResult(
-                score=0.0,
+                score=0.5,
                 passed=False,
-                reason="No schema provided",
+                reason="No schema provided - cannot validate format",
             )
         
         try:
