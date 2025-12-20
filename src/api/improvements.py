@@ -54,6 +54,21 @@ async def get_improvement_cycle(
     if not cycle:
         raise HTTPException(status_code=404, detail="Improvement cycle not found")
     
+    # Safely serialize evaluation_result
+    evaluation_result = None
+    if cycle.evaluation_result:
+        try:
+            # If it's already a dict, use it directly
+            if isinstance(cycle.evaluation_result, dict):
+                evaluation_result = cycle.evaluation_result
+            else:
+                # Try to convert to dict if it's a string
+                import json
+                evaluation_result = json.loads(cycle.evaluation_result) if isinstance(cycle.evaluation_result, str) else cycle.evaluation_result
+        except Exception as e:
+            # If serialization fails, return a safe representation
+            evaluation_result = {"error": "Could not serialize evaluation result", "raw": str(cycle.evaluation_result)}
+    
     return {
         "id": cycle.id,
         "prompt_id": cycle.prompt_id,
@@ -62,7 +77,7 @@ async def get_improvement_cycle(
         "candidate_version_id": cycle.candidate_version_id,
         "analysis_result": cycle.analysis_result,
         "generation_rationale": cycle.generation_rationale,
-        "evaluation_result": cycle.evaluation_result,
+        "evaluation_result": evaluation_result,
         "promotion_decision": cycle.promotion_decision,
         "promotion_reason": cycle.promotion_reason,
         "cost_estimate": float(cycle.cost_estimate) if cycle.cost_estimate else None,
