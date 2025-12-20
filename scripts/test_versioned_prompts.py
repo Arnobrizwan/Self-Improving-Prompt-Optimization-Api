@@ -1,6 +1,13 @@
 """Test script to verify versioned prompt management system."""
 import asyncio
 import json
+import sys
+from pathlib import Path
+
+# Add project root to Python path
+project_root = Path(__file__).parent.parent
+sys.path.insert(0, str(project_root))
+
 from sqlalchemy.orm import Session
 from src.database.connection import SessionLocal
 from src.core.prompt_manager import PromptManager

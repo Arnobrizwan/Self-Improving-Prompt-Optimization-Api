@@ -62,6 +62,11 @@ class OpenAIProvider(LLMProvider):
         
         model = model or self.default_model
         
+        # Validate model name
+        if model not in OPENAI_PRICING and not model.startswith("gpt-4") and not model.startswith("gpt-3.5"):
+            logger.warning(f"Unknown or invalid model: {model}. Using gpt-3.5-turbo as fallback.")
+            model = "gpt-3.5-turbo"
+        
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})

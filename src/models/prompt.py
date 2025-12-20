@@ -21,7 +21,7 @@ class Prompt(Base):
     # Relationships
     versions = relationship("PromptVersion", back_populates="prompt", cascade="all, delete-orphan")
     metadata_items = relationship("PromptMetadata", back_populates="prompt", cascade="all, delete-orphan")
-    improvement_cycles = relationship("ImprovementCycle", back_populates="prompt")
+    improvement_cycles = relationship("ImprovementCycle", back_populates="prompt", lazy="dynamic")
 
 
 class PromptVersion(Base):
@@ -105,12 +105,6 @@ class PromptMetadata(Base):
     prompt = relationship("Prompt", back_populates="metadata_items")
 
 
-# Import other models for relationships
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    from src.models.evaluation import EvaluationRun
-    from src.models.improvement import ImprovementCycle
-else:
-    # Import at runtime to avoid circular imports
-    pass
+# Import other models for relationships (done at module level after all models are defined)
+# This avoids circular import issues
 
