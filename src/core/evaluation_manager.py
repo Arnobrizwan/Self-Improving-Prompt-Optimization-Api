@@ -4,7 +4,7 @@ from sqlalchemy import and_
 from typing import Dict, Any, Optional, List
 from datetime import datetime
 import structlog
-from src.models.evaluation import EvaluationDataset, EvaluationRun, EvaluationResult, EvaluationMetric
+from src.models.evaluation import EvaluationDataset, EvaluationRun, EvaluationResult as DBEvaluationResult, EvaluationMetric
 from src.models.prompt import PromptVersion
 from src.evaluators.dimension_evaluator import DimensionEvaluator
 from src.providers.factory import create_provider, ProviderType
@@ -148,11 +148,11 @@ class EvaluationManager:
                     if cached_result:
                         logger.debug("Using cached evaluation result", test_case_id=idx)
                         actual_output = cached_result.get("actual_output", "")
-                        # Convert cached dimension_results back to EvaluationResult objects
-                        from src.evaluators.base import EvaluationResult
+                        # Convert cached dimension_results back to DimensionResult objects
+                        from src.evaluators.base import DimensionResult
                         dimension_results = {}
                         for dim, result_data in cached_result.get("dimension_results", {}).items():
-                            dimension_results[dim] = EvaluationResult(
+                            dimension_results[dim] = DimensionResult(
                                 score=result_data.get("score", 0.0),
                                 passed=result_data.get("passed", False),
                             )
@@ -219,7 +219,7 @@ class EvaluationManager:
                         all_dimension_scores[dim].append(score)
                     
                     # Create evaluation result
-                    result = EvaluationResult(
+                    result = DBEvaluationResult(
                         run_id=run.id,
                         test_case_id=idx,
                         input_data=input_data,
@@ -234,7 +234,7 @@ class EvaluationManager:
                     logger.error(f"Error evaluating test case {idx}", error=str(e))
                     failed_count += 1
                     
-                    result = EvaluationResult(
+                    result = DBEvaluationResult(
                         run_id=run.id,
                         test_case_id=idx,
                         input_data=input_data,
@@ -291,10 +291,10 @@ class EvaluationManager:
         """Get evaluation run by ID."""
         return self.db.query(EvaluationRun).filter(EvaluationRun.id == run_id).first()
     
-    def get_evaluation_results(self, run_id: int) -> List[EvaluationResult]:
+    def get_evaluation_results(self, run_id: int) -> List[DBEvaluationResult]:
         """Get all results for an evaluation run."""
-        return self.db.query(EvaluationResult).filter(
-            EvaluationResult.run_id == run_id
+        return self.db.query(DBEvaluationResult).filter(
+            DBEvaluationResult.run_id == run_id
         ).all()
     
     def get_evaluation_metrics(self, run_id: int) -> List[EvaluationMetric]:
