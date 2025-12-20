@@ -1,6 +1,15 @@
 import axios from 'axios';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api/v1';
+// API URL must be set via REACT_APP_API_URL environment variable
+// For production, set this to your production API URL
+// For development, it defaults to localhost:8000 but should be explicitly set
+const API_BASE_URL = process.env.REACT_APP_API_URL || 
+  (process.env.NODE_ENV === 'development' 
+    ? 'http://localhost:8000/api/v1' 
+    : (() => {
+        console.error('REACT_APP_API_URL environment variable is not set! This is required for production.');
+        return '/api/v1'; // Fallback to relative URL in production
+      })());
 
 const api = axios.create({
   baseURL: API_BASE_URL,
