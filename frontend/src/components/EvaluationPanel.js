@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { promptsAPI, evaluationsAPI } from '../services/api';
 
 function EvaluationPanel({ prompt, onSwitchTab }) {
@@ -9,7 +9,7 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
   const [activeVersion, setActiveVersion] = useState(null);
 
   // Check for active version on mount and when prompt changes
-  React.useEffect(() => {
+  useEffect(() => {
     const checkActiveVersion = async () => {
       // First check if prompt has current_version
       if (prompt.current_version) {
@@ -30,6 +30,8 @@ function EvaluationPanel({ prompt, onSwitchTab }) {
         }
       } catch (err) {
         console.error('Failed to check versions:', err);
+        // Don't set error state here, just log it
+        // The component will show "No Active Version" message
       }
     };
     

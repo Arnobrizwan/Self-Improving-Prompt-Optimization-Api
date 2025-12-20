@@ -53,8 +53,13 @@ function PromptDetail({ prompt, onBack, onSelectPrompt }) {
       await loadVersions();
       
       // Refresh prompt data to get updated current_version
-      const updatedPrompt = await promptsAPI.get(prompt.id);
-      onSelectPrompt(updatedPrompt.data); // Update parent's prompt state
+      try {
+        const updatedPrompt = await promptsAPI.get(prompt.id);
+        onSelectPrompt(updatedPrompt.data); // Update parent's prompt state
+      } catch (refreshErr) {
+        console.error('Failed to refresh prompt after promotion:', refreshErr);
+        // Still show success since promotion worked
+      }
       
       alert('Version promoted successfully!');
     } catch (err) {
