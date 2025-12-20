@@ -83,17 +83,41 @@ class ImprovementManager:
                 if not r.passed
             ]
             
-            if not failed_results:
+            # Even if no failures, we can still try to improve by analyzing low-scoring cases
+            # Only skip if all cases have perfect scores (1.0)
+            all_results = latest_run.results if hasattr(latest_run, 'results') else []
+            if all_results:
+                # Get results from database if not in relationship
+                from src.models.evaluation import EvaluationResult
+                all_results = self.db.query(EvaluationResult).filter(
+                    EvaluationResult.run_id == latest_run.id
+                ).all()
+            
+            # Check if there are any low-scoring cases (score < 0.8) even if they passed
+            low_scoring_results = []
+            if all_results:
+                for r in all_results:
+                    # Calculate average score from dimension scores
+                    if r.scores:
+                        avg_score = sum(r.scores.values()) / len(r.scores) if r.scores else 0.0
+                        if avg_score < 0.8:  # Threshold for "could be better"
+                            low_scoring_results.append(r)
+            
+            # Use failed results if available, otherwise use low-scoring results
+            results_to_analyze = failed_results if failed_results else low_scoring_results
+            
+            if not results_to_analyze:
+                # Only reject if truly perfect (all scores >= 0.8)
                 cycle.status = "completed"
                 cycle.promotion_decision = "rejected"
-                cycle.promotion_reason = "No failures to analyze - prompt is already perfect"
+                cycle.promotion_reason = "No failures or low-scoring cases to analyze - prompt is already performing well"
                 cycle.completed_at = datetime.utcnow()
                 self.db.commit()
                 return cycle
             
             analysis_result = await self.failure_analyzer.analyze_failures(
                 latest_run,
-                failed_results,
+                results_to_analyze,
             )
             cycle.analysis_result_json = analysis_result
             cycle.status = "generating"
