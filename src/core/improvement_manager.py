@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from typing import Dict, Any, Optional
 from datetime import datetime
 import structlog
+import semantic_version
 from src.models.prompt import Prompt, PromptVersion
 from src.models.evaluation import EvaluationRun
 from src.models.improvement import ImprovementCycle
