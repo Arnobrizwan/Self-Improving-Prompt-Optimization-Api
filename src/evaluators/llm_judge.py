@@ -14,16 +14,23 @@ logger = structlog.get_logger()
 class LLMJudge(Evaluator):
     """LLM-based judge for evaluating outputs."""
     
-    def __init__(self, dimension: str = "correctness"):
+    def __init__(self, dimension: str = "correctness", use_cache: bool = True):
         """
         Initialize LLM judge.
         
         Args:
             dimension: Evaluation dimension (correctness, verbosity, safety)
+            use_cache: Whether to use caching for judge responses
         """
         self.dimension = dimension
         self.provider = create_judge_provider()
         self._load_judge_prompts()
+        self.use_cache = use_cache
+        if use_cache:
+            from src.core.cache_manager import CacheManager
+            self.cache = CacheManager()
+        else:
+            self.cache = None
     
     def _load_judge_prompts(self):
         """Load judge prompts from configuration."""
@@ -64,6 +71,18 @@ class LLMJudge(Evaluator):
         Returns:
             EvaluationResult
         """
+        # Check cache first
+        if self.cache and self.cache.enabled:
+            cached_result = self.cache.get_cached_judge_response(
+                dimension=self.dimension,
+                input_data=input_data,
+                expected_output=expected_output,
+                actual_output=actual_output,
+            )
+            if cached_result:
+                logger.debug("Using cached judge response", dimension=self.dimension)
+                return EvaluationResult(**cached_result)
+        
         # Format user prompt
         user_prompt = self.user_template.format(
             input=input_data,
@@ -83,7 +102,7 @@ class LLMJudge(Evaluator):
             # Parse score from response (look for number between 0.0 and 1.0)
             score = self._extract_score(response.content)
             
-            return EvaluationResult(
+            result = EvaluationResult(
                 score=score,
                 passed=score >= 0.5,  # Threshold for passing
                 reason=response.content[:200],  # First 200 chars as reason
@@ -93,6 +112,23 @@ class LLMJudge(Evaluator):
                     "cost": response.cost,
                 },
             )
+            
+            # Cache the result
+            if self.cache and self.cache.enabled:
+                self.cache.cache_judge_response(
+                    dimension=self.dimension,
+                    input_data=input_data,
+                    expected_output=expected_output,
+                    actual_output=actual_output,
+                    response={
+                        "score": result.score,
+                        "passed": result.passed,
+                        "reason": result.reason,
+                        "metadata": result.metadata,
+                    },
+                )
+            
+            return result
         except Exception as e:
             logger.error("LLM judge evaluation failed", error=str(e), dimension=self.dimension)
             return EvaluationResult(

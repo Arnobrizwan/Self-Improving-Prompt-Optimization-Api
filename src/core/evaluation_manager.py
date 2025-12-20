@@ -17,15 +17,22 @@ logger = structlog.get_logger()
 class EvaluationManager:
     """Manages evaluation runs and results."""
     
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, use_cache: bool = True):
         """
         Initialize evaluation manager.
         
         Args:
             db: Database session
+            use_cache: Whether to use caching for evaluation results
         """
         self.db = db
         self.dimension_evaluator = DimensionEvaluator()
+        self.use_cache = use_cache
+        if use_cache:
+            from src.core.cache_manager import CacheManager
+            self.cache = CacheManager()
+        else:
+            self.cache = None
     
     def create_dataset(
         self,
@@ -129,40 +136,76 @@ class EvaluationManager:
                 
                 # Generate response using prompt
                 try:
-                    # Validate input against schema if available
-                    if prompt_version.input_schema:
-                        from src.utils.schema_validator import validate_input_schema
-                        is_valid, error_msg = validate_input_schema(input_data, prompt_version.input_schema)
-                        if not is_valid:
-                            raise ValueError(f"Input validation failed: {error_msg}")
+                    # Check cache first for evaluation result
+                    cached_result = None
+                    if self.cache and self.cache.enabled:
+                        cached_result = self.cache.get_cached_evaluation_result(
+                            prompt_version_id=prompt_version_id,
+                            test_case_id=idx,
+                            input_data=input_data,
+                        )
                     
-                    # Format prompt template with input data
-                    formatted_prompt = prompt_version.template.format(**input_data)
+                    if cached_result:
+                        logger.debug("Using cached evaluation result", test_case_id=idx)
+                        actual_output = cached_result.get("actual_output", "")
+                        # Convert cached dimension_results back to EvaluationResult objects
+                        from src.evaluators.base import EvaluationResult
+                        dimension_results = {}
+                        for dim, result_data in cached_result.get("dimension_results", {}).items():
+                            dimension_results[dim] = EvaluationResult(
+                                score=result_data.get("score", 0.0),
+                                passed=result_data.get("passed", False),
+                            )
+                        overall_score = cached_result.get("overall_score", 0.0)
+                    else:
+                        # Validate input against schema if available
+                        if prompt_version.input_schema:
+                            from src.utils.schema_validator import validate_input_schema
+                            is_valid, error_msg = validate_input_schema(input_data, prompt_version.input_schema)
+                            if not is_valid:
+                                raise ValueError(f"Input validation failed: {error_msg}")
+                        
+                        # Format prompt template with input data
+                        formatted_prompt = prompt_version.template.format(**input_data)
+                        
+                        # Generate response
+                        response = await provider.generate(
+                            prompt=formatted_prompt,
+                            model=model,
+                            **kwargs
+                        )
+                        actual_output = response.content
+                        
+                        # Evaluate across dimensions
+                        dimension_results = await self.dimension_evaluator.evaluate_all_dimensions(
+                            input_data=input_data,
+                            expected_output=expected_output,
+                            actual_output=actual_output,
+                            dimensions=dimensions,
+                            output_schema=prompt_version.output_schema,
+                            **rubric
+                        )
+                        
+                        # Calculate overall score
+                        overall_score = self.dimension_evaluator.calculate_overall_score(
+                            dimension_results,
+                            weights=weights,
+                        )
+                        
+                        # Cache the result
+                        if self.cache and self.cache.enabled:
+                            self.cache.cache_evaluation_result(
+                                prompt_version_id=prompt_version_id,
+                                test_case_id=idx,
+                                input_data=input_data,
+                                result={
+                                    "actual_output": actual_output,
+                                    "dimension_results": {k: {"score": v.score, "passed": v.passed} for k, v in dimension_results.items()},
+                                    "overall_score": overall_score,
+                                },
+                            )
                     
-                    # Generate response
-                    response = await provider.generate(
-                        prompt=formatted_prompt,
-                        model=model,
-                        **kwargs
-                    )
-                    actual_output = response.content
-                    
-                    # Evaluate across dimensions
-                    dimension_results = await self.dimension_evaluator.evaluate_all_dimensions(
-                        input_data=input_data,
-                        expected_output=expected_output,
-                        actual_output=actual_output,
-                        dimensions=dimensions,
-                        output_schema=prompt_version.output_schema,
-                        **rubric
-                    )
-                    
-                    # Calculate overall score
-                    overall_score = self.dimension_evaluator.calculate_overall_score(
-                        dimension_results,
-                        weights=weights,
-                    )
-                    
+                    # Process results (same for cached and non-cached)
                     passed = overall_score >= 0.5  # Threshold
                     if passed:
                         passed_count += 1
