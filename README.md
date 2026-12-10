@@ -1,5 +1,7 @@
 # Self-Improving Prompt Optimization API
 
+> **Prototype.** A portfolio project, not a deployed service. [![CI](https://github.com/Arnobrizwan/Self-Improving-Prompt-Optimization-Api/actions/workflows/ci.yml/badge.svg)](https://github.com/Arnobrizwan/Self-Improving-Prompt-Optimization-Api/actions/workflows/ci.yml)
+
 An API for versioned prompt management. Each new prompt revision is evaluated against the current one, including a blinded LLM judge, before it can be promoted, and every promotion can be rolled back. In short, CI/CD for prompts. This is a prototype, not a deployed service.
 
 ## Problem Statement
