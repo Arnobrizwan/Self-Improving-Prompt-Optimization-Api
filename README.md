@@ -1,6 +1,6 @@
 # Self-Improving Prompt Optimization API
 
-A production-ready API system for versioned prompt management with automated evaluation, self-improvement loops, and transparency tooling - essentially "CI/CD for prompts" suitable for production LLM systems.
+An API for versioned prompt management. Each new prompt revision is evaluated against the current one, including a blinded LLM judge, before it can be promoted, and every promotion can be rolled back. In short, CI/CD for prompts. This is a prototype, not a deployed service.
 
 ## Problem Statement
 
@@ -21,7 +21,7 @@ This system provides "CI/CD for prompts" - treating prompts as versioned, testab
 - **Blinded Evaluation**: Prevents evaluation leakage by keeping judge LLM unaware of candidate identity
 - **Multi-Dimensional Metrics**: Correctness, format adherence, verbosity, safety, and consistency
 - **Transparency Tooling**: Diffs, changelogs, metric deltas, and natural language explanations
-- **Production Ready**: Authentication, rate limiting, cost controls, and rollback capabilities
+- **Operational controls**: Authentication, rate limiting, cost limits and rollback
 
 ## Quick Start
 
