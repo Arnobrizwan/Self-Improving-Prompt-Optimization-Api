@@ -36,7 +36,7 @@ This system provides "CI/CD for prompts" - treating prompts as versioned, testab
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
+git clone https://github.com/Arnobrizwan/Self-Improving-Prompt-Optimization-Api.git
 cd Self-Improving-Prompt-Optimization-Api
 ```
 
