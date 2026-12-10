@@ -2,7 +2,7 @@
 from sqlalchemy import Column, Integer, String, ForeignKey, TIMESTAMP, Text, Numeric
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
-from sqlalchemy.dialects.postgresql import JSONB
+from src.models.types import JSONB
 from src.database.connection import Base
 
 
